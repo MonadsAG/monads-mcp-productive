@@ -10,7 +10,13 @@ Nicht mehr gescraped — Productive veröffentlicht die Spec selbst.
 npm run spec:sync      # Spec laden, splitten, CHANGELOG.md fortschreiben, Guides mitziehen
 npm run spec:impact    # prüfen, ob src/api noch zur Spec passt
 npm run spec:guides    # nur die Guides neu holen
+npm run spec:split     # gespeicherte Spec neu splitten (nach Änderung am Splitter, ohne Download)
 ```
+
+Ein Schema, das per `oneOf`/`anyOf` über ≥ 20 Komponenten läuft (heute nur `_response_included`,
+die Union aller 214 Resource-Objekte für `included`), wird beim Split **nicht verfolgt**, sondern
+durch einen Stub ersetzt. Sonst zieht jede Response die ganze Spec in jede Resource-Datei
+(Dezember 2026: `folders.yaml` 732 → 61'922 Zeilen).
 
 Montags läuft das automatisch (`.github/workflows/api-spec-sync.yml`) und öffnet
 bei Änderungen einen PR mit Impact-Analyse.
@@ -73,9 +79,11 @@ Beim manuellen Curlen dieser Endpoints `-g`/`--globoff` übergeben — curl inte
 
 ### Rate Limits
 
-- Standard: 100 req/10s, 4000 req/30min
-- Reports-Endpoints: 10 req/30s
-- Überschreitung: HTTP 429
+- Pro Token: 100 req/10s; pro Organisation: 10'000 req/h
+- Gleichzeitig laufende Requests: max. 16 pro Organisation (geteilt über alle Tokens)
+- Reports-Endpoints: 10 req/30s; Bulk (`ext=bulk`): 10 req/30s pro Token und Resource
+- Rechenzeit-Budget pro Organisation: 2 min/min, 30 min/h, 6 h/Tag
+- Überschreitung: HTTP 429 — Details in `guides/rate-limits.md`
 
 ## Core Resources (Kurzreferenz)
 

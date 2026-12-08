@@ -20,6 +20,7 @@ import {
   SPEC_URL,
   compactFilters,
   dumpYaml,
+  isCatalogUnion,
   loadSpec,
   normalisePath,
   refClosure,
@@ -101,7 +102,7 @@ function buildResourceDoc(
     const value = spec.components[section]?.[name];
     if (value === undefined) continue;
     components[section] ??= {};
-    components[section][name] = value;
+    components[section][name] = isCatalogUnion(value) ? catalogStub(value) : value;
   }
 
   // Collect the filter keys for every resource this file covers.
@@ -136,6 +137,21 @@ function buildResourceDoc(
   doc.paths = paths;
   doc.components = components;
   return doc;
+}
+
+/**
+ * Stands in for a catalog union, whose alternatives `refClosure` did not follow:
+ * keeping them would leave every one of its refs dangling in this file.
+ */
+function catalogStub(schema: unknown): Record<string, unknown> {
+  const record = schema as Record<string, unknown>;
+  const count = ((record.oneOf ?? record.anyOf) as unknown[]).length;
+  return {
+    type: 'object',
+    description:
+      `Any of ${count} resource objects; the union is left out of the per-resource files. ` +
+      'Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.',
+  };
 }
 
 function operationList(paths: Record<string, PathItem>): string[] {
@@ -370,7 +386,19 @@ async function syncSpec(): Promise<void> {
   );
 }
 
+/** Re-split the stored spec after a change to the splitter: no download, no changelog entry. */
+function resplitLocal(): void {
+  const spec = loadSpec(SPEC_FILE);
+  const { index, files } = writeResources(spec);
+  writeIndex(index, spec);
+  console.log(`Re-split ${SPEC_FILE}: ${files} resource files.`);
+}
+
 async function main(): Promise<void> {
+  if (process.argv.includes('--local')) {
+    resplitLocal();
+    return;
+  }
   await syncSpec();
   // Guides move independently of the spec, so they sync even on a 304.
   console.log(`Synced ${await syncGuides()} guides.`);
