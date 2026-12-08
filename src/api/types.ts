@@ -1074,6 +1074,7 @@ export interface ProductiveInvoice {
     pay_on?: string;
     delivery_on?: string;
     paid_on?: string;
+    sent_on?: string | null;
     finalized_at?: string;
     currency?: string;
     amount?: string;
@@ -1176,6 +1177,7 @@ export interface ProductiveInvoiceUpdate {
       payment_terms?: number;
       number?: string;
       purchase_order_number?: string;
+      sent_on?: string;
     };
   };
 }

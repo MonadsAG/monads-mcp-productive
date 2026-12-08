@@ -71,7 +71,9 @@ Each `/mcp` request authenticates with the **calling user's own Productive PAT**
 
 ## Invoice Workflow
 
-`list_companies` -> `list_company_budgets` -> `create_invoice` -> `generate_line_items` -> `finalize_invoice` -> `mark_invoice_paid`
+`list_companies` -> `list_company_budgets` -> `create_invoice` -> `generate_line_items` -> `finalize_invoice` -> `mark_invoice_sent` -> `mark_invoice_paid`
+
+`mark_invoice_sent` only writes the invoice's `sent_on` attribute (plain `PATCH invoices/{id}`, defaults to today) -- it mails nothing, unlike `PATCH invoices/{id}/send` (see the PDF gotcha). It refuses drafts and reads the date back from the response, failing loudly if Productive did not store it. Clearing a sent date is not offered: whether `sent_on: null` is accepted has not been verified live.
 
 Smart Defaults: `document_type_id`, `tax_rate_id`, `subsidiary_id` are auto-resolved if only one active option exists.
 
@@ -109,7 +111,7 @@ Sections group a budget's services, e.g. by project phase (`src/tools/budget-sec
 | `custom_fields`       | custom field discovery + generic get/set                                                                 |
 | `comments`            | task comments, pins, reactions                                                                           |
 | `time_tracking`       | time entries, timers, approvals, deals/services, budget sections                                         |
-| `invoicing`           | invoices, company budgets, line items, PDF/timesheet URLs, invoice time-entry audit                      |
+| `invoicing`           | invoices, company budgets, line items, sent date, PDF/timesheet URLs, invoice time-entry audit           |
 | `docs`                | folders (boards) + pages, incl. `list_page_children` (page hierarchy)                                    |
 | `todos`               | todos                                                                                                    |
 | `resource_management` | absences (types, create, list), project capacity bookings (create/update/delete/list), capacity overview |

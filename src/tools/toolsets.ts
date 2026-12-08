@@ -92,6 +92,7 @@ export const TOOLSETS: Record<string, string[]> = {
     'get_timesheet_report_url',
     'get_invoice_time_entries',
     'mark_invoice_paid',
+    'mark_invoice_sent',
   ],
   docs: [
     'list_folders',

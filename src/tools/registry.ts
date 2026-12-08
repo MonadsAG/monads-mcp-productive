@@ -142,6 +142,7 @@ import {
   markInvoicePaidTool,
   markInvoicePaidDefinition,
 } from './invoice-actions.js';
+import { markInvoiceSentTool, markInvoiceSentDefinition } from './invoice-sent.js';
 import {
   listFolders,
   listFoldersTool,
@@ -324,6 +325,7 @@ export function getToolDefinitions(enabledToolNames?: Set<string> | null) {
     deleteInvoiceDefinition,
     getTimesheetReportUrlDefinition,
     markInvoicePaidDefinition,
+    markInvoiceSentDefinition,
     deleteTaskDefinition,
     listFoldersTool,
     getFolderTool,
@@ -529,6 +531,8 @@ export async function handleToolCall(
       return await getTimesheetReportUrlTool(apiClient, args, config);
     case 'mark_invoice_paid':
       return await markInvoicePaidTool(apiClient, args);
+    case 'mark_invoice_sent':
+      return await markInvoiceSentTool(apiClient, args);
     case 'delete_task':
       return await deleteTaskTool(apiClient, args);
     case 'list_folders':
