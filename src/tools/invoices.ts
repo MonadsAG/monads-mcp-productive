@@ -306,6 +306,7 @@ export async function getInvoiceTool(
       `Invoiced on:    ${a.invoiced_on ?? 'N/A'}`,
       `Pay on:         ${a.pay_on ?? 'N/A'}`,
       `Delivery on:    ${a.delivery_on ?? 'N/A'}`,
+      `Sent on:        ${a.sent_on ?? 'N/A'}`,
       `Paid on:        ${a.paid_on ?? 'N/A'}`,
       `Currency:       ${a.currency ?? 'N/A'}`,
       `Amount:         ${formatAmount(a.amount)} ${a.currency ?? ''}`,
