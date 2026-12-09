@@ -241,9 +241,7 @@ function writeBaseline(findings: Finding[], baseline: Baseline): void {
       'Known, accepted deviations between src/api and the official spec. Only findings NOT ' +
       'listed here fail `npm run spec:impact`. Each one was verified against a live org: ' +
       'PATCH /api/v2/pages/{id} works for the title even though the spec lists only GET and ' +
-      'DELETE, and the three `description` attributes are returned by the API but missing from ' +
-      'the schemas. ignoreNewEndpoints: /api/v2/boards is documented but 404s on our tenant -- ' +
-      'we use /api/v2/folders.',
+      'DELETE. ignoreNewEndpoints: paths that are documented but must not be suggested.',
     accepted,
     ignoreNewEndpoints: baseline.ignoreNewEndpoints,
   };

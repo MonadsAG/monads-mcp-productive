@@ -2,134 +2,156 @@ openapi: 3.1.0
 info:
   title: Productive.io API – Entitlements
   version: 2.0.0
-description: Time-off balances for a person. Tracks allocated, used, and pending (approved but not taken) days for a specific absence category (event) and period. Updated automatically as bookings and approvals are processed.
+description: |-
+  An Entitlement represents a person's time-off allowance for one absence category ([Event](https://developer.productive.io/reference/resources/events)), such as *Vacation* or *Sick leave*, over the period from `start_date` to `end_date`. A person can have several entitlements for the same event, for example one for each year.
+
+  Each entitlement tracks three balances:
+  - `allocated` is the allowance granted to the person.
+  - `used` is the part of the allowance taken by absence bookings, including bookings that are still waiting for approval.
+  - `pending` is the part of `used` that belongs to bookings still waiting for approval.
+
+  The remaining allowance is `allocated` minus `used`. The unit depends on the event's limitation type: for events limited by days the values are in days, and `allocated` accepts whole and half days; for events limited by hours the values are in minutes.
+
+  You set `allocated`, the dates and an optional `note`. Productive calculates `used` and `pending` itself and updates them whenever an absence booking on the event is created, changed, approved, rejected or canceled. When more than one of a person's entitlements covers a booking, the booking takes from the one that ends first.
+
+  `allocated` can't be lowered below what is already used. The dates can't be changed to leave out days that bookings already take from the entitlement, and its person or event can't be changed while it has active bookings.
+
+  The following diagram shows entitlements in our data hierarchy:
+
+  ```d2
+  ...@template
+  # template cant import globs just yet
+  * {
+    class: default
+  }
+
+  # Define actors
+  person: Person
+  event: Event
+  entitlement: Entitlement {
+    class: primary
+  }
+  bookings: Bookings
+
+  # define connections
+  person -> entitlement
+  event -> entitlement
+  entitlement -> bookings
+  ```
 x-filters:
   entitlement:
     allocated:
       description: Filter by the number of days allocated in the entitlement.
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
-    person_id:
-      description: Filter by the associated person.
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
+    date: {}
+    end_date: {}
+    event_id: {}
+    id: {}
+    person_id: {}
+    start_date: {}
     used:
       description: Filter by the number of days used from the entitlement.
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
-    id:
-      description: Filter by entitlement ID.
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
-    event_id:
-      description: Filter by the associated absence event type.
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
-    start_date:
-      description: Filter by entitlement start date range (`start_date`).
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
-    date:
-      description: Filter entitlements active on a specific date (where start_date <= date <= end_date).
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
-    end_date:
-      description: Filter by entitlement end date range (`end_date`).
-      operators:
-        - contains
-        - eq
-        - not_contain
-        - not_eq
+    description: {}
 paths:
   /api/v2/entitlements:
     get:
       tags:
         - Entitlements
       summary: Get entitlements
+      operationId: entitlements-index
+      description: List entitlements.
+      parameters:
+        - $ref: '#/components/parameters/filter_entitlement'
+        - $ref: '#/components/parameters/sort_entitlement'
+        - $ref: '#/components/parameters/include_entitlement'
+        - $ref: '#/components/parameters/fields'
       responses:
         '200':
           $ref: '#/components/responses/collection_entitlement'
-      parameters:
-        - $ref: '#/components/parameters/sort_entitlement'
-        - $ref: '#/components/parameters/filter_entitlement'
-        - $ref: '#/components/parameters/header_organization'
-      operationId: entitlements-index
-      description: List entitlements.
+        '400':
+          $ref: '#/components/responses/bad_request'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '408':
+          $ref: '#/components/responses/request_timeout'
+        '423':
+          $ref: '#/components/responses/locked'
+        '429':
+          $ref: '#/components/responses/too_many_requests'
+        '500':
+          $ref: '#/components/responses/internal_server_error'
     post:
       tags:
         - Entitlements
       summary: Creates an entitlement
+      operationId: entitlements-create
+      description: Create a new entitlement.
+      parameters:
+        - $ref: '#/components/parameters/include_entitlement'
+      requestBody:
+        $ref: '#/components/requestBodies/entitlement'
       responses:
         '201':
           $ref: '#/components/responses/single_entitlement'
+        '400':
+          $ref: '#/components/responses/bad_request'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '406':
+          $ref: '#/components/responses/not_acceptable'
+        '408':
+          $ref: '#/components/responses/request_timeout'
+        '415':
+          $ref: '#/components/responses/unsupported_media_type'
         '422':
-          content:
-            application/vnd.api+json: {}
-          headers:
-            Content-Type:
-              schema:
-                type: string
-          description: Unprocessable Entity
-      parameters:
-        - $ref: '#/components/parameters/header_organization'
-      operationId: entitlements-create
-      requestBody:
-        $ref: '#/components/requestBodies/entitlement'
-      description: Create a new entitlement.
+          $ref: '#/components/responses/unprocessable_content_entitlement'
+        '423':
+          $ref: '#/components/responses/locked'
+        '429':
+          $ref: '#/components/responses/too_many_requests'
+        '500':
+          $ref: '#/components/responses/internal_server_error'
   /api/v2/entitlements/{id}:
     get:
       tags:
         - Entitlements
       summary: Get an entitlement
-      responses:
-        '200':
-          $ref: '#/components/responses/single_entitlement'
+      operationId: entitlements-show
+      description: Retrieve a single entitlement.
       parameters:
-        - $ref: '#/components/parameters/header_organization'
         - in: path
           name: id
           schema:
             type: string
           required: true
           description: ID
-      operationId: entitlements-show
-      description: Retrieve a single entitlement.
+        - $ref: '#/components/parameters/include_entitlement'
+      responses:
+        '200':
+          $ref: '#/components/responses/single_entitlement'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/not_found'
+        '408':
+          $ref: '#/components/responses/request_timeout'
+        '423':
+          $ref: '#/components/responses/locked'
+        '429':
+          $ref: '#/components/responses/too_many_requests'
+        '500':
+          $ref: '#/components/responses/internal_server_error'
     patch:
       tags:
         - Entitlements
       summary: Updates an entitlement
-      responses:
-        '200':
-          $ref: '#/components/responses/single_entitlement'
-        '422':
-          content:
-            application/vnd.api+json: {}
-          headers:
-            Content-Type:
-              schema:
-                type: string
-          description: Unprocessable Entity
+      operationId: entitlements-update
+      description: Update an entitlement.
       parameters:
         - in: path
           name: id
@@ -137,18 +159,42 @@ paths:
             type: string
           required: true
           description: ID
-        - $ref: '#/components/parameters/header_organization'
-      operationId: entitlements-update
+        - $ref: '#/components/parameters/include_entitlement'
       requestBody:
-        $ref: '#/components/requestBodies/entitlement'
-      description: Update an entitlement.
+        $ref: '#/components/requestBodies/entitlement_update'
+      responses:
+        '200':
+          $ref: '#/components/responses/single_entitlement'
+        '400':
+          $ref: '#/components/responses/bad_request'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/not_found'
+        '406':
+          $ref: '#/components/responses/not_acceptable'
+        '408':
+          $ref: '#/components/responses/request_timeout'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '415':
+          $ref: '#/components/responses/unsupported_media_type'
+        '422':
+          $ref: '#/components/responses/unprocessable_content_entitlement'
+        '423':
+          $ref: '#/components/responses/locked'
+        '429':
+          $ref: '#/components/responses/too_many_requests'
+        '500':
+          $ref: '#/components/responses/internal_server_error'
     delete:
       tags:
         - Entitlements
       summary: Deletes an entitlement
-      responses:
-        '204':
-          description: No Content
+      operationId: entitlements-destroy
+      description: Delete an entitlement.
       parameters:
         - in: path
           name: id
@@ -156,85 +202,1118 @@ paths:
             type: string
           required: true
           description: ID
-        - $ref: '#/components/parameters/header_organization'
-      operationId: entitlements-destroy
-      description: Delete an entitlement.
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/not_found'
+        '406':
+          $ref: '#/components/responses/not_acceptable'
+        '408':
+          $ref: '#/components/responses/request_timeout'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '423':
+          $ref: '#/components/responses/locked'
+        '429':
+          $ref: '#/components/responses/too_many_requests'
+        '500':
+          $ref: '#/components/responses/internal_server_error'
 components:
-  parameters:
-    header_organization:
-      in: header
-      name: X-Organization-Id
-      schema:
-        type: string
-      required: true
-      description: Organization ID
-    filter_entitlement:
-      in: query
-      name: filter
-      style: deepObject
-      schema:
-        type: object
-        description: Filter keys and their operators are listed under x-filters.entitlement at the top of this file.
-      required: false
-      description: Filters
-    sort_entitlement:
-      in: query
-      name: sort
-      style: form
-      schema:
-        type: array
-        items:
-          enum:
-            - end_date
-            - -end_date
-            - event
-            - -event
-            - person
-            - -person
-            - start_date
-            - -start_date
-          type: string
-        title: Sort entitlement
-      explode: false
-      required: false
-      description: Sort entitlement
-  requestBodies:
-    entitlement:
+  responses:
+    internal_server_error:
       content:
         application/vnd.api+json:
           schema:
             type: object
             properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_server_error'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Internal Server Error
+    too_many_requests:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    detail:
+                      type: string
+                    limit:
+                      type: integer
+                    period:
+                      type: integer
+                    status:
+                      enum:
+                        - 429
+                      type: integer
+                    title:
+                      type: string
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+        X-RateLimit-Limit:
+          schema:
+            type: string
+        X-RateLimit-Reset:
+          schema:
+            type: string
+        X-RateLimit-Remaining:
+          schema:
+            type: string
+      description: Too Many Requests
+    locked:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_locked'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Locked
+    conflict:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_conflict'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    meta:
+                      type: object
+                      title: Meta
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Conflict
+    request_timeout:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_request_timeout'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Request Timeout
+    not_acceptable:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_not_acceptable'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Not Acceptable
+    not_found:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_not_found'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Not Found
+    forbidden:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_forbidden'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    meta:
+                      type: object
+                      title: Meta
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Forbidden
+    unauthorized:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_unauthorized'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Unauthorized
+    unprocessable_content_entitlement:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_entitlement'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    source:
+                      $ref: '#/components/schemas/error/properties/source'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Unprocessable Content
+    unsupported_media_type:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_unsupported_media_type'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Unsupported Media Type
+    bad_request:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_bad_request'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    source:
+                      $ref: '#/components/schemas/error/properties/source'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Bad Request
+    single_entitlement:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            description: A single entitlement record in JSON:API format.
+            properties:
               data:
-                type: object
-                properties:
+                $ref: '#/components/schemas/_response_object_entitlement'
+              included:
+                type: array
+                items:
+                  $ref: '#/components/schemas/_response_included'
+                description: Sideloaded related resources.
+                example:
+                  eq: value
+              meta:
+                $ref: '#/components/schemas/_meta'
+            required:
+              - data
+            example:
+              data:
+                id: '23'
+                type: entitlements
+                attributes:
+                  start_date: '2026-01-01'
+                  end_date: '2026-12-31'
+                  allocated: 1200
+                  used: 480
+                  pending: 960
+                  note: Annual vacation entitlement 2026
+                relationships:
+                  event:
+                    data:
+                      type: events
+                      id: '10'
+                  person:
+                    data:
+                      type: people
+                      id: '12'
+              included: []
+      description: Single entitlement
+    collection_entitlement:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            description: Paginated list of entitlement records in JSON:API format.
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/_response_object_entitlement'
+                description: Array of entitlement resource objects.
+                example:
+                  eq: value
+              included:
+                type: array
+                items:
+                  $ref: '#/components/schemas/_response_included'
+                description: Sideloaded related resources.
+                example:
+                  eq: value
+              meta:
+                $ref: '#/components/schemas/_meta'
+              links:
+                $ref: '#/components/schemas/_links'
+            required:
+              - data
+            example:
+              data:
+                - id: '23'
+                  type: entitlements
                   attributes:
-                    type: object
-                    properties:
-                      note:
-                        $ref: '#/components/schemas/resource_entitlement/properties/note'
-                      end_date:
-                        $ref: '#/components/schemas/resource_entitlement/properties/end_date'
-                      event_id:
-                        $ref: '#/components/schemas/resource_entitlement/properties/event_id'
-                      allocated:
-                        $ref: '#/components/schemas/resource_entitlement/properties/allocated'
-                      person_id:
-                        $ref: '#/components/schemas/resource_entitlement/properties/person_id'
-                      start_date:
-                        $ref: '#/components/schemas/resource_entitlement/properties/start_date'
-      description: Request body for creating or updating an entitlement (time-off balance). Specify the person, event (absence category), date range, and allocated days. The used and pending amounts are system-managed based on booking activity.
+                    start_date: '2026-01-01'
+                    end_date: '2026-12-31'
+                    allocated: 1200
+                    used: 480
+                    pending: 960
+                    note: Annual vacation entitlement 2026
+                  relationships:
+                    event:
+                      data:
+                        type: events
+                        id: '10'
+                    person:
+                      data:
+                        type: people
+                        id: '12'
+              included: []
+              meta:
+                current_page: 1
+                total_pages: 5
+                total_count: 42
+                page_size: 30
+                max_page_size: 200
+      description: Collection entitlement
   schemas:
+    error:
+      type: object
+      title: Error
+      description: One JSON:API error object. `code` is the stable, machine-readable identifier a client branches on; `title` and `detail` are human-facing and may be reworded without notice. Each resource publishes the codes its own endpoints can return as an `error_code_<resource>` schema.
+      properties:
+        code:
+          type: string
+          title: Code
+          description: The stable identifier for this kind of error.
+        detail:
+          type: string
+          title: Detail
+          description: A human-readable explanation specific to this occurrence of the problem.
+        source:
+          type: object
+          title: Source
+          description: What in the request caused the error.
+          properties:
+            pointer:
+              type: string
+              title: Pointer
+              description: The path to the member of the request document that caused the error, as `data/attributes/<name>`. Note that it carries no leading slash, so it is not an RFC 6901 JSON Pointer.
+        status:
+          type: string
+          title: Status
+          description: The HTTP status code for this error, as a string.
+        title:
+          type: string
+          title: Title
+          description: A short, human-readable summary of the problem.
+    error_code_server_error:
+      enum:
+        - bad_decimal_format
+        - non_finite_number
+        - null_bytes_in_params
+        - recaptcha_browser_error
+        - server_error
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 500.
+    error_code_locked:
+      enum:
+        - locked
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 423.
+    error_code_conflict:
+      enum:
+        - absence_in_past
+        - agent_manager_membership_not_deletable
+        - agent_manager_membership_not_editable
+        - agent_not_found_for_role
+        - agent_role_can_not_be_deleted
+        - agent_role_can_not_transfer_people
+        - allow_absence_disabled
+        - already_activated
+        - already_active
+        - already_archived
+        - already_closed
+        - already_deactivated
+        - already_joined
+        - already_opened
+        - approval_addon_disabled
+        - approved_time_entry_not_editable
+        - automation_agent_deactivated
+        - autotracked_time_entry
+        - bank_account_already_archived
+        - bank_account_archived
+        - bank_account_not_archived
+        - bank_account_used_as_default
+        - budget_already_exported
+        - budget_closed
+        - budget_delivered
+        - budget_is_template
+        - budget_limit_already_exceeded
+        - budget_limit_overrun
+        - budget_missing_project
+        - budget_not_client_budget
+        - budget_not_exported
+        - budget_project_archived
+        - can_not_approve_unsubmitted_record
+        - can_not_destroy_submitted_record
+        - can_not_start_timer_for_approved_record
+        - can_not_start_timer_on_submitted_record
+        - cancel_error
+        - cancellation_error
+        - cannot_apply_template_on_template_doc
+        - cannot_approve_draft_record
+        - cannot_archive_company
+        - cannot_export_company
+        - cannot_publish_doc_on_template
+        - cannot_reject_autotracked_record
+        - cannot_reject_draft_record
+        - cannot_restore_company
+        - cannot_unapprove_draft_record
+        - cannot_unpublish_doc_on_template
+        - cannot_unreject_draft_record
+        - chat_exists
+        - closed_budget
+        - comment_already_pinned
+        - comment_not_pinnable
+        - comment_not_pinned
+        - company_already_exported
+        - company_export_unavailable
+        - company_not_exported
+        - contract_generation_in_progress
+        - contract_generation_interrupted
+        - contract_not_destroyable
+        - create_setup_intent_error
+        - custom_field_used_as_approver
+        - datev_csv_export_feature_unavailable
+        - deactivated
+        - deal_closed
+        - deal_cost_rate_not_editable
+        - deal_owner_not_deletable
+        - deal_status_amount_reached
+        - deal_status_in_use
+        - deal_status_last_stage_not_allowed
+        - deal_status_mapped_to_hubspot_integration
+        - declined
+        - deleted_item_already_restored
+        - engagements_on_holiday_calendar
+        - erase_blocked
+        - event_archived
+        - event_automation_cant_be_manually_run
+        - expense_not_exported
+        - expense_not_linked
+        - expense_sync_feature_unavailable
+        - expenses_not_approved
+        - export_not_pending
+        - export_status_check_cooldown
+        - financial_month_locked
+        - financial_month_locked_expense
+        - financial_month_locked_revenue_distribution
+        - financial_month_locked_service
+        - financial_month_locked_time_entry
+        - folder_archived
+        - has_credit_note
+        - import_already_running
+        - insufficient_plan
+        - insufficient_seats
+        - invalid_action
+        - last_full_access_membership
+        - last_subsidiary
+        - move_to_person
+        - must_have_at_least_one_status_in_closed_category
+        - name_not_unique
+        - next_occurrence_on_blank
+        - no_expense_approval_on_budget
+        - no_time_approval_on_budget
+        - not_archived
+        - not_in_draft_status
+        - organization_not_verified
+        - organization_owner
+        - people_on_subsidiary
+        - person_erased
+        - person_has_offboarding_in_progress
+        - person_is_archived
+        - person_is_placeholder
+        - person_is_sample
+        - person_is_user
+        - person_not_joined
+        - person_not_user
+        - person_owner
+        - person_virtual
+        - pinned_comment_not_destroyable
+        - project_already_archived
+        - project_already_exported
+        - project_already_restored
+        - project_archived
+        - project_duplication_in_progress
+        - project_is_template
+        - project_manager_membership_not_deletable
+        - project_manager_membership_not_editable
+        - project_not_client_project
+        - project_not_exported
+        - purchase_order_finalized
+        - reactivate_error
+        - recap_not_available
+        - record_already_approved
+        - record_already_archived
+        - record_already_canceled
+        - record_already_dismissed
+        - record_already_doc
+        - record_already_open
+        - record_already_published
+        - record_already_read
+        - record_already_rejected
+        - record_already_resolved
+        - record_already_restored
+        - record_already_unapproved
+        - record_already_unrejected
+        - record_archived
+        - record_contains_custom_fields
+        - record_has_absence_bookings
+        - record_is_last_active_workflow
+        - record_is_last_pipeline
+        - record_must_be_submitted_to_be_rejected
+        - record_not_archived
+        - record_not_dismissed
+        - record_not_on_absence
+        - record_not_published
+        - record_not_read
+        - record_on_remote_work
+        - record_project_not_editable
+        - record_used_on_projects
+        - request_resolved
+        - responded
+        - retry_last_payment_error
+        - revenue_distribution_variance
+        - revenue_distribution_variance_blocked
+        - role_being_used
+        - role_not_editable_by_user
+        - role_not_for_agents
+        - seats_allocation_error
+        - self_deactivation
+        - service_type_already_archived
+        - service_type_archived
+        - service_type_not_archived
+        - signed
+        - slack_bot_integration_not_connected
+        - subsidiary_archived
+        - survey_field_option_already_archived
+        - survey_field_option_inaccessible
+        - system_segment_type
+        - task_is_template
+        - task_required_by_time_entries
+        - tax_rate_already_archived
+        - tax_rate_archived
+        - tax_rate_not_archived
+        - tax_rate_used_as_default
+        - template_budget_not_destroyable
+        - template_doc_not_destroyable
+        - template_doc_not_moveable
+        - template_project_not_destroyable
+        - time_entries_not_approved
+        - time_entry_invoiced
+        - time_entry_overlap
+        - time_entry_without_service
+        - timer_already_started
+        - timer_already_stopped
+        - timer_running
+        - timer_started_on_record
+        - timesheet_submission_disabled
+        - too_many_creates_for_unverified_new_organization
+        - too_many_invites_for_unverified_new_organization
+        - two_factor_not_enabled
+        - unallocated_expense
+        - update_error
+        - used_as_integration_default_workplace
+        - user_and_not_virtual
+        - webhook_already_activated
+        - webhook_already_deactivated
+        - webhook_is_not_activated
+      type: string
+      title: Error Code
+      description: Every error `code` the resource abilities and forms return with a 409.
+    error_code_request_timeout:
+      enum:
+        - db_max_execution_time
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 408.
+    error_code_not_acceptable:
+      enum:
+        - bulk_extensions_headers_invalid
+        - not_acceptable
+        - read_only_mode_violation
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 406.
+    error_code_not_found:
+      enum:
+        - not_found
+        - record_not_found
+        - route_not_found
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 404.
+    error_code_forbidden:
+      enum:
+        - access_denied
+        - account_inactive
+        - agent_role_impersonation_denied
+        - automatic_invoicing_not_manageable
+        - billing_catalog_list_unavailable
+        - booking_conflict_resolver_unavailable
+        - budget_inaccessible
+        - budgets_not_manageable
+        - cascade_deletion_blocked
+        - custom_roles_unavailable
+        - deactivated_organization
+        - deal_proposal_analytics_unavailable
+        - deal_proposal_public_link_unavailable
+        - document_styler_unavailable
+        - document_templates_unavailable
+        - email_inbox_unavailable
+        - entry_not_editable
+        - expense_not_editable
+        - feature_unavailable
+        - finalized_invoice_permission
+        - financials_unavailable
+        - impersonation_on_account_not_allowed
+        - insufficient_automation_permission
+        - insufficient_billables_permission
+        - insufficient_project_access
+        - insufficient_seats
+        - integration_not_accessible
+        - invalid_impersonate_role_id_header
+        - invalid_subsidiary_id
+        - invoices_unavailable
+        - login_unavailable
+        - mcp_access_disabled
+        - mcp_connectors_disabled
+        - mcp_provider_unavailable
+        - missing_slack_integration
+        - no_client_access
+        - no_organization_id
+        - no_person
+        - no_project_membership
+        - no_sandbox_access
+        - organization_red_flagged
+        - other_timer_running
+        - outgoing_emails_limit_exceeded
+        - payment_reminders_unavailable
+        - personal_access_token_limit_exceeded
+        - pipelines_limit_exceeded
+        - placeholders_limit_exceeded
+        - plan_limit_exceeded
+        - plan_unavailable
+        - private_channel_forbidden
+        - recipients_limit_exceeded
+        - record_not_owned
+        - restricted_email_in_trialing
+        - role_impersonate_denied
+        - select_organization
+        - service_inaccessible
+        - service_type_inaccessible
+        - single_sign_on_invalid
+        - single_sign_on_login_only
+        - single_sign_on_provision_failed
+        - single_sign_on_unavailable
+        - subscription_expired
+        - subsidiaries_unavailable
+        - subsidiary_out_of_scope
+        - subsidiary_view_denied
+        - teams_limit_exceeded
+        - two_factor_login
+        - unallocated_expense_inaccessible
+        - webooks_limit_exceeded
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 403.
+    error_code_unauthorized:
+      enum:
+        - invalid_auth_token
+        - invalid_password
+        - invalid_proposal_token
+        - invalid_token_signature
+        - token_expired
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 401.
+    error_code_entitlement:
+      enum:
+        - bad_decimal_format
+        - entitlement_allocated_below_used
+        - entitlement_allocated_invalid_increment
+        - entitlement_allocated_not_a_number
+        - entitlement_allocated_too_large
+        - entitlement_bookings_after_end_date
+        - entitlement_bookings_before_start_date
+        - entitlement_event_move_with_bookings
+        - entitlement_person_move_with_bookings
+        - invalid_attribute_value
+        - non_finite_number
+        - null_bytes_in_params
+      type: string
+      title: Error Code
+      description: Every error `code` the entitlements endpoints can return in a 422 response.
+    error_code_unsupported_media_type:
+      enum:
+        - unsupported_content_type
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 415.
+    error_code_bad_request:
+      enum:
+        - account_owner_missing
+        - authorization_failure
+        - bad_filter_request
+        - bad_request
+        - bad_sort_request
+        - budget_report_failed
+        - bulk_export_failed
+        - calendar_reauthorization_required
+        - changed_since_conflict
+        - changed_since_invalid
+        - changed_since_unsupported
+        - company_export_match_changed
+        - company_not_exported
+        - cross_invoice_bulk
+        - data_not_array
+        - datev_request_failed
+        - datev_token_refresh_failed
+        - datev_token_refresh_locked
+        - einvoice_export_failed
+        - empty_body
+        - exchange_currency_invalid
+        - exchange_date_invalid
+        - export_error
+        - export_failed
+        - export_status_unavailable
+        - fields_request_invalid
+        - formulas_request_invalid
+        - group_custom_field_unsupported
+        - group_param_relationship_unsupported
+        - group_request_invalid
+        - include_request_invalid
+        - integration_error
+        - invalid_request_parameters
+        - invalid_seats_allocations
+        - json_format_invalid
+        - keyset_conflict
+        - keyset_invalid_cursor
+        - keyset_unsupported_sort
+        - missing_date_period
+        - missing_relationship_field
+        - multipart_body_invalid
+        - netsuite_credit_note_form_missing
+        - netsuite_discount_amount_missing
+        - netsuite_discount_item_missing
+        - parameter_missing
+        - peppol_transaction_failed
+        - query_parameters_invalid
+        - relationship_depth_unsupported
+        - report_keyset_requires_single_type
+        - report_keyset_restricted_access
+        - report_keyset_unsupported_filter
+        - report_keyset_unsupported_group
+        - sort_custom_field_unsupported
+        - sort_param_relationship_unsupported
+        - sort_param_unsupported
+        - tax_id_unsupported
+        - unsupported_currency
+        - unsupported_date_period
+        - unsupported_filter
+        - unsupported_filter_level
+        - unsupported_filter_operation
+        - unsupported_filter_value
+        - unsupported_filter_value_type
+        - unsupported_formula
+        - unsupported_formula_component
+        - unsupported_formula_operator
+        - unsupported_group
+        - unsupported_group_param
+        - unsupported_include
+        - unsupported_number_of_group_params
+        - unsupported_sort
+      type: string
+      title: Error Code
+      description: Every error `code` an endpoint can return with a 400.
+    _meta:
+      type: object
+      title: Meta
+      description: Pagination and response metadata returned with every collection endpoint.
+      properties:
+        current_page:
+          type: integer
+          description: The current page number in this paginated response (1-based).
+          example: 1
+        max_page_size:
+          type: integer
+          description: Maximum number of records allowed per page for this endpoint.
+          example: 200
+        organization_features:
+          type: object
+          description: Feature flags and capabilities enabled for the current organization, used for UI rendering.
+          example: []
+        page_size:
+          type: integer
+          description: Number of records returned per page in this response.
+          example: 30
+        settings:
+          type: object
+          description: Organization or user settings relevant to this resource's display.
+          example:
+            feature_x: true
+            notifications:
+              email: true
+        total_count:
+          type: integer
+          description: Total number of records matching the current query across all pages.
+          example: 42
+        total_pages:
+          type: integer
+          description: Total number of pages available for the current query and page size.
+          example: 5
+      example:
+        current_page: 1
+        total_pages: 5
+        total_count: 42
+        page_size: 30
+        max_page_size: 200
+    _response_included:
+      type: object
+      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+    _response_object_entitlement:
+      type: object
+      title: Entitlement
+      properties:
+        attributes:
+          type: object
+          properties:
+            allocated:
+              type:
+                - string
+                - 'null'
+            end_date:
+              anyOf:
+                - $ref: '#/components/schemas/resource_entitlement/properties/end_date'
+                - type: 'null'
+            note:
+              anyOf:
+                - $ref: '#/components/schemas/resource_entitlement/properties/note'
+                - type: 'null'
+                  title: 'Null'
+            pending:
+              type: string
+            start_date:
+              anyOf:
+                - $ref: '#/components/schemas/resource_entitlement/properties/start_date'
+                - type: 'null'
+            used:
+              type: string
+        id:
+          type: string
+        relationships:
+          type: object
+          properties:
+            approval_workflow:
+              $ref: '#/components/schemas/_single_relationship'
+            event:
+              $ref: '#/components/schemas/_single_relationship'
+            organization:
+              $ref: '#/components/schemas/_single_relationship'
+            person:
+              $ref: '#/components/schemas/_single_relationship'
+        type:
+          enum:
+            - entitlements
+          type: string
+      required:
+        - id
+        - type
+    _single_relationship:
+      anyOf:
+        - $ref: '#/components/schemas/_single_linkage_nullable'
+        - $ref: '#/components/schemas/_not_included'
+      description: A JSON:API single relationship — links to one related resource or `null`.
+      example:
+        data:
+          type: tasks
+          id: '42'
+    _not_included:
+      type: object
+      title: Not included
+      description: Placeholder for a relationship that was not sideloaded in this response.
+      properties:
+        meta:
+          type: object
+          description: Metadata indicating the sideload status of this relationship.
+          properties:
+            included:
+              enum:
+                - false
+              type: boolean
+              description: Whether the related resource was included in the sideloaded data. Always `false` for this variant.
+              example: false
+          required:
+            - included
+          example:
+            included: false
+      required:
+        - meta
+      example:
+        meta:
+          included: false
+    _single_linkage_nullable:
+      type: object
+      title: Single nullable linkage
+      properties:
+        data:
+          anyOf:
+            - $ref: '#/components/schemas/_resource'
+            - type: 'null'
+              title: 'Null'
+      required:
+        - data
+    _resource:
+      type: object
+      title: Resource Identifier
+      description: A JSON:API resource identifier object containing the resource type and ID.
+      properties:
+        id:
+          type: string
+          description: The unique identifier of the resource.
+          example: 42
+        type:
+          type: string
+          description: The resource type name (e.g. `tasks`, `people`, `deals`).
+          example: tasks
+      required:
+        - id
+        - type
+      example:
+        type: tasks
+        id: '42'
     resource_entitlement:
       type: object
       title: Entitlement Resource
+      description: A time-off entitlement for a person showing allocated, used, and pending hours for an absence category.
       properties:
-        person_id:
-          type: integer
-          title: Person
-          description: The ID of the person this entitlement applies to.
+        allocated:
+          type: number
+          title: Allocated
+          description: Total hours allocated to this person for the absence category in the entitlement period.
           example:
-            - 123
+            eq: value
+        approval_workflow:
+          title: Approval Workflow
+          description: Whether an approval workflow is required for absence requests under this entitlement.
+          example:
+            eq: value
         date:
           type: string
           title: Date
@@ -242,35 +1321,13 @@ components:
           description: The reference date for this entitlement record (typically the start of the accrual period).
           example:
             gt: '2026-01-01'
-        approval_workflow:
-          title: Approval Workflow
-          description: Whether an approval workflow is required for absence requests under this entitlement.
-          example:
-            eq: value
-        start_date:
+        end_date:
           type: string
-          title: Start Date
+          title: End Date
           format: date
-          description: The date when this entitlement period starts.
+          description: The date when this entitlement period ends. After this date, unused hours may expire.
           example:
             gt: '2026-01-01'
-        pending:
-          type: number
-          title: Pending
-          description: Hours pending approval — absence bookings submitted but not yet approved.
-          example:
-            eq: value
-        allocated:
-          type: number
-          title: Allocated
-          description: Total hours allocated to this person for the absence category in the entitlement period.
-          example:
-            eq: value
-        person:
-          title: Person
-          description: The person this entitlement applies to.
-          example:
-            eq: value
         event:
           title: Event
           description: The absence category (event) this entitlement is for, such as vacation or sick leave.
@@ -282,19 +1339,6 @@ components:
           description: The ID of the absence category (event) this entitlement covers.
           example:
             - 123
-        used:
-          type: number
-          title: Used
-          description: Hours already used — approved absence bookings that have been taken within the entitlement period.
-          example:
-            eq: value
-        end_date:
-          type: string
-          title: End Date
-          format: date
-          description: The date when this entitlement period ends. After this date, unused hours may expire.
-          example:
-            gt: '2026-01-01'
         id:
           type: integer
           title: Id
@@ -312,7 +1356,36 @@ components:
           description: The organization this entitlement belongs to.
           example:
             eq: value
-      description: A time-off entitlement for a person showing allocated, used, and pending hours for an absence category.
+        pending:
+          type: number
+          title: Pending
+          description: Hours pending approval — absence bookings submitted but not yet approved.
+          example:
+            eq: value
+        person:
+          title: Person
+          description: The person this entitlement applies to.
+          example:
+            eq: value
+        person_id:
+          type: integer
+          title: Person
+          description: The ID of the person this entitlement applies to.
+          example:
+            - 123
+        start_date:
+          type: string
+          title: Start Date
+          format: date
+          description: The date when this entitlement period starts.
+          example:
+            gt: '2026-01-01'
+        used:
+          type: number
+          title: Used
+          description: Hours already used — approved absence bookings that have been taken within the entitlement period.
+          example:
+            eq: value
       example:
         id: '40728'
         type: entitlements
@@ -337,104 +1410,117 @@ components:
           approval_workflow:
             meta:
               included: false
-    _meta:
+    _single_linkage:
       type: object
-      title: Meta
+      title: Single linkage
       properties:
-        total_pages:
-          type: integer
-          description: Total number of pages available for the current query and page size.
-          example: 5
-        current_page:
-          type: integer
-          description: The current page number in this paginated response (1-based).
-          example: 1
-        total_count:
-          type: integer
-          description: Total number of records matching the current query across all pages.
-          example: 42
-        organization_features:
-          type: object
-          description: Feature flags and capabilities enabled for the current organization, used for UI rendering.
-          example: []
-        settings:
-          type: object
-          description: Organization or user settings relevant to this resource's display.
-          example:
-            feature_x: true
-            notifications:
-              email: true
-        page_size:
-          type: integer
-          description: Number of records returned per page in this response.
-          example: 30
-        max_page_size:
-          type: integer
-          description: Maximum number of records allowed per page for this endpoint.
-          example: 200
-      description: Pagination and response metadata returned with every collection endpoint.
-      example:
-        current_page: 1
-        total_pages: 5
-        total_count: 42
-        page_size: 30
-        max_page_size: 200
-    _single_relationship:
-      anyOf:
-        - $ref: '#/components/schemas/_not_included'
-        - type: object
-          title: Single data
-          properties:
-            data:
-              $ref: '#/components/schemas/_resource'
-          description: Included variant — the related resource identifier is present in `data`.
-          example:
-            data:
-              type: tasks
-              id: '42'
-      description: A JSON:API single relationship — links to one related resource or `null`.
-      example:
         data:
-          type: tasks
-          id: '42'
-    _resource:
+          $ref: '#/components/schemas/_resource'
+      required:
+        - data
+    _links:
       type: object
-      title: Resource Identifier
+      title: Links
       properties:
-        id:
-          type: integer
-          description: The unique identifier of the resource.
-          example: 42
-        type:
+        first:
           type: string
-          description: The resource type name (e.g. `tasks`, `people`, `deals`).
-          example: tasks
-      description: A JSON:API resource identifier object containing the resource type and ID.
-      example:
-        type: tasks
-        id: '42'
-    _not_included:
-      type: object
-      title: Not included
-      properties:
-        meta:
-          type: object
+          format: uri
+        last:
+          type: string
+          format: uri
+        next:
+          type: string
+          format: uri
+        prev:
+          type: string
+          format: uri
+      required:
+        - first
+    _filter_date:
+      anyOf:
+        - type: object
+          title: Operation
           properties:
-            included:
-              enum:
-                - false
-              type: boolean
-              description: Whether the related resource was included in the sideloaded data. Always `false` for this variant.
-              example: false
-          description: Metadata indicating the sideload status of this relationship.
-          example:
-            included: false
-      description: Placeholder for a relationship that was not sideloaded in this response.
-      example:
-        meta:
-          included: false
-  responses:
-    single_entitlement:
+            eq:
+              type: string
+              format: date
+            not_eq:
+              type: string
+              format: date
+            gt:
+              type: string
+              format: date
+            lt:
+              type: string
+              format: date
+            gt_eq:
+              type: string
+              format: date
+            lt_eq:
+              type: string
+              format: date
+        - type: string
+          title: Date
+          format: date
+      title: Filter date
+    _filter_e_ids_all:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            not_eq:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            gt:
+              $ref: '#/components/schemas/_request_id'
+            lt:
+              $ref: '#/components/schemas/_request_id'
+            gt_eq:
+              $ref: '#/components/schemas/_request_id'
+            lt_eq:
+              $ref: '#/components/schemas/_request_id'
+            contains:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            not_contain:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            any_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+            none_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+        - $ref: '#/components/schemas/_filter_e_id_operand'
+    _filter_e_id_operand:
+      anyOf:
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
+  requestBodies:
+    entitlement_update:
       content:
         application/vnd.api+json:
           schema:
@@ -446,75 +1532,186 @@ components:
                   attributes:
                     type: object
                     properties:
-                      note:
-                        $ref: '#/components/schemas/resource_entitlement/properties/note'
-                      used:
-                        $ref: '#/components/schemas/resource_entitlement/properties/used'
-                      pending:
-                        $ref: '#/components/schemas/resource_entitlement/properties/pending'
+                      allocated:
+                        allOf:
+                          - $ref: '#/components/schemas/resource_entitlement/properties/allocated'
+                          - multipleOf: 0.5
                       end_date:
                         $ref: '#/components/schemas/resource_entitlement/properties/end_date'
-                      allocated:
-                        $ref: '#/components/schemas/resource_entitlement/properties/allocated'
+                      event_id:
+                        anyOf:
+                          - type: string
+                            title: String
+                            pattern: ^[0-9]+$
+                          - type: integer
+                            title: Integer
+                      note:
+                        anyOf:
+                          - $ref: '#/components/schemas/resource_entitlement/properties/note'
+                          - type: 'null'
+                            title: 'Null'
                       start_date:
                         $ref: '#/components/schemas/resource_entitlement/properties/start_date'
                   relationships:
                     type: object
                     properties:
                       event:
-                        $ref: '#/components/schemas/_single_relationship'
+                        $ref: '#/components/schemas/_single_linkage'
                       person:
-                        $ref: '#/components/schemas/_single_relationship'
-                      organization:
-                        $ref: '#/components/schemas/_single_relationship'
-                      approval_workflow:
-                        $ref: '#/components/schemas/_single_relationship'
-              meta:
-                $ref: '#/components/schemas/_meta'
-              included:
-                type: array
-                items: {}
-      description: Single entitlement
-    collection_entitlement:
+                        $ref: '#/components/schemas/_single_linkage'
+                  type:
+                    enum:
+                      - entitlements
+                    type: string
+                required:
+                  - type
+            required:
+              - data
+      required: true
+    entitlement:
       content:
         application/vnd.api+json:
           schema:
             type: object
+            description: Request body schema for an entitlement.
             properties:
               data:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    attributes:
-                      type: object
-                      properties:
-                        note:
-                          $ref: '#/components/schemas/resource_entitlement/properties/note'
-                        used:
-                          $ref: '#/components/schemas/resource_entitlement/properties/used'
-                        pending:
-                          $ref: '#/components/schemas/resource_entitlement/properties/pending'
-                        end_date:
-                          $ref: '#/components/schemas/resource_entitlement/properties/end_date'
-                        allocated:
-                          $ref: '#/components/schemas/resource_entitlement/properties/allocated'
-                        start_date:
-                          $ref: '#/components/schemas/resource_entitlement/properties/start_date'
-                    relationships:
-                      type: object
-                      properties:
-                        event:
-                          $ref: '#/components/schemas/_single_relationship'
-                        person:
-                          $ref: '#/components/schemas/_single_relationship'
-                        organization:
-                          $ref: '#/components/schemas/_single_relationship'
-                        approval_workflow:
-                          $ref: '#/components/schemas/_single_relationship'
-              meta:
-                $ref: '#/components/schemas/_meta'
-              included:
-                type: array
-                items: {}
-      description: Collection entitlement
+                type: object
+                description: The JSON:API data object containing the entitlement resource attributes and relationships.
+                properties:
+                  attributes:
+                    type: object
+                    description: Entitlement attributes.
+                    properties:
+                      allocated:
+                        allOf:
+                          - $ref: '#/components/schemas/resource_entitlement/properties/allocated'
+                          - multipleOf: 0.5
+                        description: The number of days (or hours) allocated to the person for this time-off category.
+                      end_date:
+                        $ref: '#/components/schemas/resource_entitlement/properties/end_date'
+                      event_id:
+                        anyOf:
+                          - type: string
+                            title: String
+                            pattern: ^[0-9]+$
+                          - type: integer
+                            title: Integer
+                        description: The ID of the absence category (event) this entitlement applies to.
+                      note:
+                        anyOf:
+                          - $ref: '#/components/schemas/resource_entitlement/properties/note'
+                          - type: 'null'
+                            title: 'Null'
+                        description: An optional note explaining the reason for this entitlement.
+                      start_date:
+                        $ref: '#/components/schemas/resource_entitlement/properties/start_date'
+                    required:
+                      - start_date
+                      - end_date
+                      - allocated
+                    example:
+                      eq: value
+                  relationships:
+                    type: object
+                    properties:
+                      event:
+                        $ref: '#/components/schemas/_single_linkage'
+                      person:
+                        $ref: '#/components/schemas/_single_linkage'
+                    required:
+                      - person
+                  type:
+                    enum:
+                      - entitlements
+                    type: string
+                required:
+                  - type
+                  - attributes
+                  - relationships
+                example:
+                  eq: value
+            required:
+              - data
+            example:
+              data:
+                type: entitlements
+                attributes:
+                  start_date: '2026-01-01'
+                  end_date: '2026-12-31'
+                  allocated: 1200
+                  note: Annual vacation entitlement 2026
+                relationships:
+                  event:
+                    data:
+                      type: events
+                      id: '10'
+                  person:
+                    data:
+                      type: people
+                      id: '12'
+      required: true
+      description: Request body for creating or updating an entitlement (time-off balance). Specify the person, event (absence category), date range, and allocated days. The used and pending amounts are system-managed based on booking activity.
+  parameters:
+    include_entitlement:
+      in: query
+      name: include
+      style: form
+      schema:
+        type: array
+        items:
+          anyOf:
+            - enum:
+                - organization
+                - event
+                - person
+                - approval_workflow
+              type: string
+              title: Relationship
+            - type: string
+              title: Nested path
+              pattern: ^[a-z_]+(\.[a-z_]+)+$
+      explode: false
+      required: false
+    fields:
+      in: query
+      name: fields
+      style: deepObject
+      schema:
+        type: object
+        patternProperties:
+          ^[a-z_]+$:
+            type: string
+        additionalProperties:
+          type: string
+      required: false
+    sort_entitlement:
+      in: query
+      name: sort
+      style: form
+      schema:
+        type: array
+        items:
+          enum:
+            - end_date
+            - -end_date
+            - event
+            - -event
+            - person
+            - -person
+            - start_date
+            - -start_date
+          type: string
+        title: Sort entitlement
+      explode: false
+      required: false
+      description: Sort entitlement
+    filter_entitlement:
+      in: query
+      name: filter
+      style: deepObject
+      schema:
+        type: object
+        description: Filter keys and their operators are listed under x-filters.entitlement at the top of this file.
+      required: false
+      description: Filters

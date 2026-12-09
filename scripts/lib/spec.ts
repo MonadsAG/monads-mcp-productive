@@ -61,11 +61,32 @@ export function parseRef(ref: string): ComponentRef | null {
 
 const refKey = (ref: ComponentRef): string => `${ref.section}/${ref.name}`;
 
+/** More alternatives than any one resource's own schemas ever list (largest seen: 9). */
+const CATALOG_UNION_MIN = 20;
+
+/**
+ * A schema that is nothing but a union over a large share of the spec, like
+ * `_response_included` (2026-12: `oneOf` over 214 `_response_object_*`, one per
+ * resource type that may appear in a JSON:API `included` array). Every response
+ * points at it, so following it would copy the whole spec into each per-resource
+ * file.
+ */
+export function isCatalogUnion(schema: unknown): boolean {
+  if (schema === null || typeof schema !== 'object') return false;
+  const record = schema as Record<string, unknown>;
+  return (['oneOf', 'anyOf'] as const).some((keyword) => {
+    const options = record[keyword];
+    return Array.isArray(options) && options.length >= CATALOG_UNION_MIN;
+  });
+}
+
 /**
  * Transitive closure of the components reachable from `roots`.
  *
  * Sub-path refs (`.../resource_person/properties/team`) resolve to their owning
  * component, so pulling one property drags in the schema that defines it.
+ * A catalog union (see `isCatalogUnion`) is part of the closure, but its
+ * alternatives are not followed.
  */
 export function refClosure(
   roots: unknown[],
@@ -80,7 +101,7 @@ export function refClosure(
     if (!ref || seen.has(refKey(ref))) continue;
     seen.set(refKey(ref), ref);
     const target = components[ref.section]?.[ref.name];
-    if (target !== undefined) queue.push(...iterRefs(target));
+    if (target !== undefined && !isCatalogUnion(target)) queue.push(...iterRefs(target));
   }
   return [...seen.values()];
 }
