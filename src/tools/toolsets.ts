@@ -123,6 +123,9 @@ export const TOOLSETS: Record<string, string[]> = {
     'delete_booking',
     'list_bookings',
     'get_capacity_overview',
+    'list_entitlements',
+    'update_entitlement',
+    'create_entitlement',
   ],
 };
 

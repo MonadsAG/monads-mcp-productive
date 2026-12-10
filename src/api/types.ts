@@ -1220,6 +1220,65 @@ export interface ProductiveEvent {
 }
 
 /**
+ * Time-off allowance of one person for one absence type over a period.
+ *
+ * `allocated`, `used` and `pending` arrive as decimal strings ("11.5"), never as
+ * numbers. `used` already contains `pending`, so what is left is
+ * `allocated - used`. The unit follows the event's `limitation_type_id`: days
+ * (2, whole and half days only) or minutes (3, per the spec). `used`/`pending`
+ * are maintained by Productive from the absence bookings and are read-only.
+ * See docs/resource-management-journal.md, section 15.
+ */
+export interface ProductiveEntitlement {
+  id: string;
+  type: 'entitlements';
+  attributes: {
+    start_date: string | null;
+    end_date: string | null;
+    allocated: string | null;
+    used: string;
+    pending: string;
+    note: string | null;
+    [key: string]: unknown;
+  };
+  relationships?: {
+    event?: { data?: { type: 'events'; id: string } | null; meta?: { included: false } };
+    person?: { data?: { type: 'people'; id: string } | null; meta?: { included: false } };
+    [key: string]: unknown;
+  };
+}
+
+/** Writable entitlement attributes; `used` and `pending` are computed by Productive. */
+export interface ProductiveEntitlementAttributes {
+  start_date?: string;
+  end_date?: string;
+  allocated?: number;
+  note?: string | null;
+}
+
+/**
+ * POST /entitlements. The person is a JSON:API relationship (required); the
+ * event goes in as the flat `event_id` attribute. Both forms of the event were
+ * accepted live, the attribute keeps the payload symmetric with bookings.
+ */
+export interface ProductiveEntitlementCreate {
+  data: {
+    type: 'entitlements';
+    attributes: ProductiveEntitlementAttributes & {
+      start_date: string;
+      end_date: string;
+      allocated: number;
+      event_id: number;
+    };
+    relationships: { person: { data: { type: 'people'; id: string } } };
+  };
+}
+
+export interface ProductiveEntitlementUpdate {
+  data: { type: 'entitlements'; attributes: ProductiveEntitlementAttributes };
+}
+
+/**
  * Booking entity -- a *planned* assignment in the resource schedule.
  *
  * Two mutually exclusive flavours, distinguished by which relationship is set:

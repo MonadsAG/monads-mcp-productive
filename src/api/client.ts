@@ -59,8 +59,16 @@ import {
   ProductiveBookingCreate,
   ProductiveBookingUpdate,
   ProductiveEvent,
+  ProductiveEntitlement,
+  ProductiveEntitlementCreate,
+  ProductiveEntitlementUpdate,
 } from './types.js';
 import { buildBookingQuery, type BookingFilterParams } from './bookings-client.js';
+import {
+  buildEntitlementQuery,
+  ENTITLEMENT_INCLUDE,
+  type EntitlementFilterParams,
+} from './entitlements.js';
 import {
   ProductiveApiError,
   formatProductiveErrors,
@@ -1975,5 +1983,45 @@ export class ProductiveAPIClient {
    */
   async deleteBooking(bookingId: string): Promise<void> {
     return this.makeVoidRequest(`bookings/${bookingId}`, { method: 'DELETE' });
+  }
+
+  // --- Entitlements (time-off allowances) -----------------------------------
+
+  /**
+   * List entitlements, always with the event and person sideloaded: a plain GET
+   * returns both relationships as stubs without an id.
+   */
+  async listEntitlements(
+    params?: EntitlementFilterParams,
+  ): Promise<ProductiveResponse<ProductiveEntitlement>> {
+    return this.makeRequest<ProductiveResponse<ProductiveEntitlement>>(
+      `entitlements?${buildEntitlementQuery(params)}`,
+    );
+  }
+
+  async getEntitlement(id: string): Promise<ProductiveSingleResponse<ProductiveEntitlement>> {
+    return this.makeRequest<ProductiveSingleResponse<ProductiveEntitlement>>(
+      `entitlements/${id}?include=${ENTITLEMENT_INCLUDE}`,
+    );
+  }
+
+  async createEntitlement(
+    payload: ProductiveEntitlementCreate,
+  ): Promise<ProductiveSingleResponse<ProductiveEntitlement>> {
+    return this.makeRequest<ProductiveSingleResponse<ProductiveEntitlement>>(
+      `entitlements?include=${ENTITLEMENT_INCLUDE}`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+  }
+
+  /** PATCH only what changes: attributes left out stay as they are (verified live). */
+  async updateEntitlement(
+    id: string,
+    payload: ProductiveEntitlementUpdate,
+  ): Promise<ProductiveSingleResponse<ProductiveEntitlement>> {
+    return this.makeRequest<ProductiveSingleResponse<ProductiveEntitlement>>(
+      `entitlements/${id}?include=${ENTITLEMENT_INCLUDE}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+    );
   }
 }
