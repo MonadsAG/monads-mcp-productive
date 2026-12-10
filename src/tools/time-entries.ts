@@ -519,7 +519,7 @@ export async function getProjectServicesTool(
 export const listTimeEntriesDefinition = {
   name: 'list_time_entries',
   description:
-    'View existing time entries from Productive.io with detailed information including service and budget relationships. Use this to see what time has been logged and to which projects/services. If PRODUCTIVE_USER_ID is configured, you can use "me" to refer to the configured user for person_id.',
+    'View existing time entries from Productive.io with detailed information including service and budget relationships. Use this to see what time has been logged and to which projects/services. If PRODUCTIVE_USER_ID is configured, you can use "me" to refer to the configured user for person_id. Shows logged time only; planned capacity is in list_bookings and get_capacity_overview.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -577,7 +577,7 @@ export const listTimeEntriesDefinition = {
 export const createTimeEntryDefinition = {
   name: 'create_time_entry',
   description:
-    'STEP 5 (FINAL) of timesheet workflow: Create a time entry with detailed work description. COMPLETE WORKFLOW: 1) list_projects → 2) list_project_deals → 3) list_deal_services → 4) list_project_tasks (recommended) → 5) create_time_entry. You MUST provide: valid service_id from the hierarchy, detailed work notes (minimum 10 chars), and optionally link to a specific task_id. This tool requires confirmation before creating. If PRODUCTIVE_USER_ID is configured, use "me" for person_id.',
+    'STEP 5 (FINAL) of timesheet workflow: Create a time entry with detailed work description. COMPLETE WORKFLOW: 1) list_projects → 2) list_project_deals → 3) list_deal_services → 4) list_project_tasks (recommended) → 5) create_time_entry. You MUST provide: valid service_id from the hierarchy, detailed work notes (minimum 10 chars), and optionally link to a specific task_id. This tool requires confirmation before creating. If PRODUCTIVE_USER_ID is configured, use "me" for person_id. Logs time actually worked (Zeiterfassung). For planning future capacity (Ressourcenplanung), use create_booking instead.',
   inputSchema: {
     type: 'object',
     properties: {

@@ -64,7 +64,7 @@ describe('rethrowToolError explains the booking failures worth explaining', () =
 
     expect(error.code).toBe(ErrorCode.InvalidParams);
     expect(error.message).toContain('allowance');
-    expect(error.message).toContain('admin');
+    expect(error.message).toContain('create_entitlement');
   });
 
   it('turns an unbookable service period into advice', () => {

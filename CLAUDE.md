@@ -105,17 +105,17 @@ Sections group a budget's services, e.g. by project phase (`src/tools/budget-sec
 
 `PRODUCTIVE_TOOLSETS` (optional, comma-separated) restricts which domain groups of tools a deployment exposes -- unset/`all` means every tool, same as before this feature existed. Catalog lives in `src/tools/toolsets.ts`; `registry.ts`'s `getToolDefinitions`/`handleToolCall` filter `ListTools` and reject `CallTool` for disabled tools (not just hide them).
 
-| Toolset               | Covers                                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `core`                | whoami, companies, projects, people, activities, recent updates, workflow statuses                       |
-| `tasks`               | tasks, task lists, subtasks, dependencies, backlog, reposition, my-tasks                                 |
-| `custom_fields`       | custom field discovery + generic get/set                                                                 |
-| `comments`            | task comments, pins, reactions                                                                           |
-| `time_tracking`       | time entries, timers, approvals, deals/services, budget sections                                         |
-| `invoicing`           | invoices, company budgets, line items, sent date, PDF/timesheet URLs, invoice time-entry audit           |
-| `docs`                | folders (boards) + pages, incl. `list_page_children` (page hierarchy)                                    |
-| `todos`               | todos                                                                                                    |
-| `resource_management` | absences (types, create, list), project capacity bookings (create/update/delete/list), capacity overview |
+| Toolset               | Covers                                                                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core`                | whoami, companies, projects, people, activities, recent updates, workflow statuses                                                                               |
+| `tasks`               | tasks, task lists, subtasks, dependencies, backlog, reposition, my-tasks                                                                                         |
+| `custom_fields`       | custom field discovery + generic get/set                                                                                                                         |
+| `comments`            | task comments, pins, reactions                                                                                                                                   |
+| `time_tracking`       | time entries, timers, approvals, deals/services, budget sections                                                                                                 |
+| `invoicing`           | invoices, company budgets, line items, sent date, PDF/timesheet URLs, invoice time-entry audit                                                                   |
+| `docs`                | folders (boards) + pages, incl. `list_page_children` (page hierarchy)                                                                                            |
+| `todos`               | todos                                                                                                                                                            |
+| `resource_management` | absences (types, create, list), project capacity bookings (create/update/delete/list), capacity overview, time-off allowances (entitlements: list/update/create) |
 
 ## Resource Management (Absences & Capacity)
 
@@ -127,6 +127,7 @@ resource, two flavours, told apart by which relationship is set:
 - **Project capacity** -> `service_id` set. Tools: `create_booking`, `update_booking`, `list_bookings` (its `project_id` filters server-side)
 - **Either kind** can be removed with `delete_booking` (confirm-gated, names the person and the kind first -- a booking id shows neither)
 - **Utilisation**: `get_capacity_overview`
+- **Allowances (entitlements)** -> `list_entitlements`, `update_entitlement`, `create_entitlement` (`src/tools/entitlements.ts`, logic in `src/api/entitlements.ts`). No delete tool, on purpose
 
 Only one direction of that split is server-side. `list_absences` passes
 `filter[event_id]` with every event id (the filter takes comma-separated lists),
@@ -201,6 +202,14 @@ unpaid for remote work absence`, which is why `list_absence_types` prints no
   its period. The same reason is why `update_booking` rescales a `total_time`
   booking when only its dates move: leaving the total alone turns a stretched
   week of leave into half days without saying so.
+
+Entitlements in short (measured live, journal section 15): `allocated`/`used`/`pending`
+are decimal strings, `used` already includes `pending`, so remaining is
+`allocated - used`. The unit follows the event's `limitation_type_id` (2 = days,
+whole and half only; 3 = minutes per the spec, unmeasured). `allocated` never
+goes below `used`. The API silently accepts an entitlement for an **unlimited**
+type and a second **overlapping** one -- both checks are therefore in
+`create_entitlement`. `filter[date]` really means "period contains the date".
 
 Shared, API-free logic lives in `src/api/bookings-client.ts` (query/payload
 building, classification, type resolution) and `src/api/capacity.ts` (the

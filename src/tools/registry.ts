@@ -256,6 +256,16 @@ import {
   listBookingsTool,
   listBookingsDefinition,
 } from './bookings.js';
+import {
+  listEntitlementsTool,
+  updateEntitlementTool,
+  createEntitlementTool,
+} from './entitlements.js';
+import {
+  listEntitlementsDefinition,
+  updateEntitlementDefinition,
+  createEntitlementDefinition,
+} from './entitlement-definitions.js';
 import { getCapacityOverviewTool, getCapacityOverviewDefinition } from './capacity.js';
 
 /** All tool definitions for ListTools, optionally filtered to an enabled toolset. */
@@ -374,6 +384,9 @@ export function getToolDefinitions(enabledToolNames?: Set<string> | null) {
     updateBookingDefinition,
     deleteBookingDefinition,
     listBookingsDefinition,
+    listEntitlementsDefinition,
+    updateEntitlementDefinition,
+    createEntitlementDefinition,
     getCapacityOverviewDefinition,
   ] satisfies ReadonlyArray<{ name: string; annotations: ToolAnnotations }>;
 
@@ -619,6 +632,12 @@ export async function handleToolCall(
       return await deleteBookingTool(apiClient, args);
     case 'list_bookings':
       return await listBookingsTool(apiClient, args, config);
+    case 'list_entitlements':
+      return await listEntitlementsTool(apiClient, args, config);
+    case 'update_entitlement':
+      return await updateEntitlementTool(apiClient, args, config);
+    case 'create_entitlement':
+      return await createEntitlementTool(apiClient, args, config);
     case 'get_capacity_overview':
       return await getCapacityOverviewTool(apiClient, args, config);
     default:

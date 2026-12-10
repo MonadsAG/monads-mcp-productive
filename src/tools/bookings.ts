@@ -476,7 +476,7 @@ export async function listBookingsTool(
 export const createBookingDefinition = {
   name: 'create_booking',
   description:
-    'Plan a person onto a project service for a date range (capacity planning, not absences — use create_absence for those). Give the load either as percentage or as hours_per_day. Requires confirmation: the first call previews the booking and warns if it would overbook the person, then repeat with "confirm": true to write it. Overbooking is reported, never blocked.',
+    'Plan a person onto a project service for a date range (capacity planning, not absences — use create_absence for those). Give the load either as percentage or as hours_per_day. Requires confirmation: the first call previews the booking and warns if it would overbook the person, then repeat with "confirm": true to write it. Overbooking is reported, never blocked. Resource planning (Ressourcenplanung): this reserves future capacity and records no worked time — to log time actually worked, use create_time_entry. Hours for a single past or current day are almost always a time entry, not a booking.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -526,7 +526,7 @@ export const createBookingDefinition = {
 export const updateBookingDefinition = {
   name: 'update_booking',
   description:
-    'Change an existing booking: move its dates, adjust the allocation, or edit the note. Requires confirmation — the first call shows what would change, then repeat with "confirm": true. Works for both project bookings and absences.',
+    'Change an existing booking: move its dates, adjust the allocation, or edit the note. Requires confirmation — the first call shows what would change, then repeat with "confirm": true. Works for both project bookings and absences. Resource planning only (bookings and absences), not logged time — to change a time entry, use update_time_entry.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -562,7 +562,7 @@ export const updateBookingDefinition = {
 export const deleteBookingDefinition = {
   name: 'delete_booking',
   description:
-    'Delete a booking outright — a project booking or an absence. Requires confirmation: the first call names the person, the kind of booking and the period, then repeat with "confirm": true. This cannot be undone; to withdraw an absence while keeping the record, cancel it in Productive instead of deleting it. Use update_booking to correct dates or amounts.',
+    'Delete a booking outright — a project booking or an absence. Requires confirmation: the first call names the person, the kind of booking and the period, then repeat with "confirm": true. This cannot be undone; to withdraw an absence while keeping the record, cancel it in Productive instead of deleting it. Use update_booking to correct dates or amounts. Resource planning only (bookings and absences), not logged time — to remove a time entry, use delete_time_entry.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -587,7 +587,7 @@ export const deleteBookingDefinition = {
 export const listBookingsDefinition = {
   name: 'list_bookings',
   description:
-    'Read project capacity bookings — who is planned onto which service, when, and at what load. Pass project_id to answer "who is planned on project X?". Absences are excluded unless include_absences is set (use list_absences for those). Note that a regular API token only sees its own resource planning, so an empty result does not prove none exist for other people.',
+    'Read project capacity bookings — who is planned onto which service, when, and at what load. Pass project_id to answer "who is planned on project X?". Absences are excluded unless include_absences is set (use list_absences for those). Note that a regular API token only sees its own resource planning, so an empty result does not prove none exist for other people. Resource planning only, not logged time — to see time actually worked, use list_time_entries.',
   inputSchema: {
     type: 'object',
     properties: {

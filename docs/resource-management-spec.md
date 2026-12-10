@@ -446,12 +446,15 @@ Zeitscheiben enthält:
 
 ## 10. Nicht im Scope
 
-| Thema                                       | Begründung                                                                                                                                                                                                                                                           |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Entitlements verwalten**                  | Fachlich ausgeschlossen — **aber:** die API erzwingt beim Anlegen ein vorhandenes Kontingent für begrenzte Abwesenheitstypen. Der Fehler `entitlements_required` muss abgefangen werden, siehe Abschnitt 5. Kontingente werden nicht vom Tool angelegt oder geändert |
-| **`/placeholders`-Ressource**               | Anderes Feature (Platzhalter für Task-/Todo-Felder), nicht Ressourcenplanung. In der echten Org ohnehin 403 und plan-gegated                                                                                                                                         |
-| **Placeholder-Personen als Anwendungsfall** | Produktiv werden keine angelegt. Der Mechanismus muss trotzdem sauber verarbeitet werden, siehe unten                                                                                                                                                                |
-| **`resource_requests`**                     | Eigener Workflow, der Anfragen in Bookings auflöst — nicht Teil dieser Aufgabe                                                                                                                                                                                       |
+> Entitlements verwalten war hier ausgeschlossen und ist seit 2026-12-10 umgesetzt
+> (`list_entitlements`, `update_entitlement`, `create_entitlement`; Messung im
+> Journal, Abschnitt 15). Löschen bleibt ausgeschlossen.
+
+| Thema                                       | Begründung                                                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **`/placeholders`-Ressource**               | Anderes Feature (Platzhalter für Task-/Todo-Felder), nicht Ressourcenplanung. In der echten Org ohnehin 403 und plan-gegated |
+| **Placeholder-Personen als Anwendungsfall** | Produktiv werden keine angelegt. Der Mechanismus muss trotzdem sauber verarbeitet werden, siehe unten                        |
+| **`resource_requests`**                     | Eigener Workflow, der Anfragen in Bookings auflöst — nicht Teil dieser Aufgabe                                               |
 
 ### Nachgetragen: Löschen und Überlappungsprüfung
 

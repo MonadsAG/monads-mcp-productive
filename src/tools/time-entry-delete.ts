@@ -58,7 +58,7 @@ Call again with "confirm": true to delete it.`,
 export const deleteTimeEntryDefinition = {
   name: 'delete_time_entry',
   description:
-    "Delete a time entry from Productive.io by its ID. Irreversible -- shows the entry's date, duration, note, and approval status and requires a follow-up call with confirm: true before deleting. Find time_entry_id via list_time_entries.",
+    "Delete a time entry from Productive.io by its ID. Irreversible -- shows the entry's date, duration, note, and approval status and requires a follow-up call with confirm: true before deleting. Find time_entry_id via list_time_entries. Logged time only — to remove a resource planning booking or absence, use delete_booking.",
   inputSchema: {
     type: 'object',
     properties: {

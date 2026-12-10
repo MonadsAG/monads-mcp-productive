@@ -532,10 +532,11 @@ approvers"). Bedeutung identisch, exakter Wortlaut nicht zweifelsfrei.
 
 ---
 
-## 9. Entitlements — Out of Scope, Befund archiviert
+## 9. Entitlements — damals Out of Scope, seit 2026-12-10 aufgenommen
 
 Fabian: _„Entitlements ignorieren."_ Für die drei Folge-Tools nicht relevant.
-Der Befund bleibt hier stehen, falls das je wieder aufgegriffen wird.
+Am 2026-12-10 wieder aufgegriffen: `list_entitlements`, `update_entitlement`,
+`create_entitlement`. Die Messungen dazu stehen in Abschnitt 15.
 
 `GET /entitlements` → `total_count: 2`:
 
@@ -692,3 +693,47 @@ Attributliste) und sollte bei Gelegenheit neu generiert werden.
 | Approval-Policies echte Org                                             | `GET /people?include=approval_policy_assignment`, 4 von 8                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Prozent-Absenzen (`booking_method_id` 2)                                | 2026-12-10 gegen die Sandbox. Referenz 34548413 (Sick Leave, 20 %, 2026-10-01 bis 2026-10-31, 6,4-h-Vertrag) hat `total_time: 1694`, `total_working_days: 22`. Productive rundet **pro Tag**: round(384 × 20 %) = 77 min × 22 = 1694, nicht 1690 aus der Gesamtsumme. Stichproben mit 30/50/60 % folgen derselben Regel. `create_absence` mit `percentage: 20` erzeugte 36028115 mit identischen Werten (`time` kam als `0` statt `null`, wie bei Methode 3), `update_booking` auf 50 % ergab 70h 24m. Die Überschneidung wurde ohne `allow_overlap` abgelehnt, `percentage` + `hours_per_day` abgelehnt, ohne dass etwas angelegt wurde. Die Testbuchungen 36028115 und 36028116 sind wieder gelöscht. Die UI-Anzeige «20 % für 22 Tage» ist durch Fabian zu prüfen. Die UI legt die meisten Absenzen selbst mit Methode 2 an (62 von 84 in der Sandbox, meist mit 100 %) |
 | Echte Monads-Org, schreibend                                            | **nicht getestet**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+---
+
+## 15. Entitlements — Live-Messung (2026-12-10, Sandbox-Org 43059)
+
+Anlass: Der Connector konnte Absenzen erfassen, aber kein Ferienguthaben
+ändern. Gemessen vor dem Bau von `list_entitlements`, `update_entitlement`
+und `create_entitlement` (Entscheid Fabian: Ändern und Anlegen, kein Löschen).
+
+**Lesen.** `GET /entitlements?include=event,person` → 17 Einträge, Werte als
+Dezimal-Strings (`"11.5"`). Gegen die ungefilterte Liste nachgezählt:
+
+| Filter                         | Ergebnis                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `filter[person_id]=a`          | genau die 6 Einträge der Person                                                          |
+| `filter[person_id]=a,b`        | Vereinigung (6 + 4 = 10)                                                                 |
+| `filter[event_id]=e`           | genau die 7 Einträge des Typs                                                            |
+| `filter[person_id]=999999999`  | 0                                                                                        |
+| `filter[date]=2026-06-01`      | genau die 8, deren Periode das Datum enthält (= `start_date[lt_eq]` + `end_date[gt_eq]`) |
+| `sort=start_date`, `-end_date` | akzeptiert                                                                               |
+
+**Schreiben** (alle Testdaten danach gelöscht, `DELETE` → 204):
+
+- `POST` mit `relationships.person` und dem Event als **Attribut `event_id`** → 201;
+  mit dem Event als **Relationship** → ebenfalls 201. Ohne Event → 422
+  `invalid_attribute_value` auf `data/attributes/event`.
+- `POST` für einen **unbegrenzten** Typ (Sick Leave, `limitation_type_id: 4`) →
+  **201**, ohne Widerspruch. `create_entitlement` lehnt das deshalb selbst ab.
+- **Überlappung**: Die Sandbox hat bereits zwei Ferien-Entitlements 2026 für
+  dieselbe Person (30 und 13 Tage). Die API nimmt Überlappungen also hin;
+  `create_entitlement` verlangt dafür `allow_overlap`.
+- `PATCH allocated` unter `used` (auch `-1`) → 422 `entitlement_allocated_below_used`,
+  „must be >= used".
+- `PATCH allocated: 10.3` bei Tagen → 422 `entitlement_allocated_invalid_increment`,
+  „must be full or half-day only". `"12.5"` als String → 200.
+- `PATCH` nur `note` → 200, `allocated` bleibt. `note: null` löscht die Notiz.
+- `PATCH end_date` so, dass Bookings ausserhalb liegen → zwei 422 zugleich:
+  `entitlement_bookings_after_end_date` („bookings exist on this allowance after
+  the end date") **und** `entitlement_allocated_too_large` („number too big") —
+  `allocated` darf offenbar nicht grösser sein als die Periode lang ist.
+
+**Nicht gemessen:** Einheit bei `limitation_type_id: 3` (laut Spec Minuten).
+Die Sandbox hat keinen solchen Typ; die Tools folgen der Spec und nehmen
+Stunden entgegen.

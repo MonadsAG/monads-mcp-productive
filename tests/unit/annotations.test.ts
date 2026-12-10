@@ -102,6 +102,7 @@ describe('tool annotations', () => {
       'create_budget_from_deal',
       'create_budget_section',
       'create_budget_service',
+      'create_entitlement',
       'create_folder',
       'create_invoice',
       'create_page',
