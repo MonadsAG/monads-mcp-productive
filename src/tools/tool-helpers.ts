@@ -5,7 +5,8 @@
 import { z } from 'zod';
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import type { ProductiveAPIClient } from '../api/client.js';
-import { countWorkingDays } from '../api/bookings-client.js';
+import { countWorkingDays, resolveAbsenceType } from '../api/bookings-client.js';
+import type { ProductiveEvent } from '../api/types.js';
 import {
   parseAvailabilities,
   workingDaysInRange,
@@ -97,8 +98,8 @@ export function translateBookingError(message: string): McpError | null {
   if (/has no allowance for this person/i.test(message)) {
     return new McpError(
       ErrorCode.InvalidParams,
-      'This absence type has a limited allowance and none is set up for this person. ' +
-        'Someone with admin rights has to grant the allowance in Productive first, or pick an absence type that is not capped.',
+      'This absence type has a limited allowance and none is set up for this person for this period. ' +
+        'Grant one with create_entitlement (needs a token allowed to manage time off), or pick an absence type that is not capped.',
     );
   }
 
@@ -117,6 +118,35 @@ export function translateBookingError(message: string): McpError | null {
     );
   }
 
+  return translateEntitlementError(message);
+}
+
+/** The entitlement 422s, turned into something a caller can act on. */
+function translateEntitlementError(message: string): McpError | null {
+  if (/must be >= used/i.test(message)) {
+    return new McpError(
+      ErrorCode.InvalidParams,
+      'Productive refused: the allowance cannot go below what this person has already taken or requested. Check list_entitlements for the used amount.',
+    );
+  }
+  if (/full or half-day only/i.test(message)) {
+    return new McpError(
+      ErrorCode.InvalidParams,
+      'Productive refused: allowances in days take whole or half days only (e.g. 25 or 25.5).',
+    );
+  }
+  if (/bookings exist on this allowance (after the end|before the start) date/i.test(message)) {
+    return new McpError(
+      ErrorCode.InvalidParams,
+      'Productive refused the new period: absences already booked against this allowance would fall outside it. Move or cancel those absences first, or keep the period.',
+    );
+  }
+  if (/number too big/i.test(message)) {
+    return new McpError(
+      ErrorCode.InvalidParams,
+      'Productive refused: the allowance is larger than the period allows. Lengthen the period or lower the allowance.',
+    );
+  }
   return null;
 }
 
@@ -156,4 +186,50 @@ export function toNumericId(value: string, field: string): number {
     );
   }
   return Number(trimmed);
+}
+
+/**
+ * Match the caller's absence type against the org's list.
+ *
+ * Takes the events rather than fetching them: both callers need the full list
+ * for something else as well -- naming types in the output, naming the types of
+ * conflicting bookings -- so fetching here would double the calls.
+ */
+export function matchEvent(
+  events: ProductiveEvent[],
+  opts: { absence_type?: string; event_id?: string; includeArchived?: boolean },
+): ProductiveEvent {
+  if (opts.event_id) {
+    const byId = events.find((e) => e.id === opts.event_id);
+    if (!byId) {
+      throw new McpError(
+        ErrorCode.InvalidParams,
+        `No absence type with ID ${opts.event_id}. Call list_absence_types to see the available ones.`,
+      );
+    }
+    return byId;
+  }
+
+  const needle = opts.absence_type ?? '';
+  let match: ProductiveEvent | null;
+  try {
+    match = resolveAbsenceType(events, needle, { includeArchived: opts.includeArchived });
+  } catch (error) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      error instanceof Error ? error.message : 'Ambiguous absence type',
+    );
+  }
+
+  if (!match) {
+    const available = events
+      .filter((e) => opts.includeArchived || !e.attributes.archived_at)
+      .map((e) => e.attributes.name)
+      .join(', ');
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Unknown absence type "${needle}". Available in this organisation: ${available || 'none'}.`,
+    );
+  }
+  return match;
 }

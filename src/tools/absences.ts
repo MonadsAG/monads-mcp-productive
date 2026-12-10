@@ -30,6 +30,7 @@ import {
   describePerson,
   personPattern,
   resolvePersonId,
+  matchEvent,
   rethrowToolError,
   toNumericId,
   type ToolResult,
@@ -57,52 +58,6 @@ function sizeAbsence(
     contracted !== null && contracted > 0 && workingDays > 0 ? contracted / workingDays / 60 : null;
 
   return { workingDays, hoursPerDay };
-}
-
-/**
- * Match the caller's absence type against the org's list.
- *
- * Takes the events rather than fetching them: both callers need the full list
- * for something else as well -- naming types in the output, naming the types of
- * conflicting bookings -- so fetching here would double the calls.
- */
-function matchEvent(
-  events: ProductiveEvent[],
-  opts: { absence_type?: string; event_id?: string; includeArchived?: boolean },
-): ProductiveEvent {
-  if (opts.event_id) {
-    const byId = events.find((e) => e.id === opts.event_id);
-    if (!byId) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
-        `No absence type with ID ${opts.event_id}. Call list_absence_types to see the available ones.`,
-      );
-    }
-    return byId;
-  }
-
-  const needle = opts.absence_type ?? '';
-  let match: ProductiveEvent | null;
-  try {
-    match = resolveAbsenceType(events, needle, { includeArchived: opts.includeArchived });
-  } catch (error) {
-    throw new McpError(
-      ErrorCode.InvalidParams,
-      error instanceof Error ? error.message : 'Ambiguous absence type',
-    );
-  }
-
-  if (!match) {
-    const available = events
-      .filter((e) => opts.includeArchived || !e.attributes.archived_at)
-      .map((e) => e.attributes.name)
-      .join(', ');
-    throw new McpError(
-      ErrorCode.InvalidParams,
-      `Unknown absence type "${needle}". Available in this organisation: ${available || 'none'}.`,
-    );
-  }
-  return match;
 }
 
 // --- list_absence_types ------------------------------------------------------
