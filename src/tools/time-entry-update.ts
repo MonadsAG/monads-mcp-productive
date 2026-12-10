@@ -120,7 +120,7 @@ export async function updateTimeEntryTool(
 export const updateTimeEntryDefinition = {
   name: 'update_time_entry',
   description:
-    "Edit fields on a time entry that already exists — its date, duration, billable duration, note, or service. Use this to correct or annotate a previously logged entry, as opposed to create_time_entry which logs a new one. Partial update: pass only the fields you want to change; every field except time_entry_id is optional and untouched fields are left as-is. Passing service_id reassigns the entry to a different service, which moves it onto that service's budget/deal — this is how you switch a time entry from one budget to another. Find the target service_id via list_services or get_project_services. Cannot reassign task or person. Find time_entry_id via list_time_entries.",
+    "Edit fields on a time entry that already exists — its date, duration, billable duration, note, or service. Use this to correct or annotate a previously logged entry, as opposed to create_time_entry which logs a new one. Partial update: pass only the fields you want to change; every field except time_entry_id is optional and untouched fields are left as-is. Passing service_id reassigns the entry to a different service, which moves it onto that service's budget/deal — this is how you switch a time entry from one budget to another. Find the target service_id via list_services or get_project_services. Cannot reassign task or person. Find time_entry_id via list_time_entries. Logged time only — to change a resource planning booking, use update_booking.",
   inputSchema: {
     type: 'object',
     properties: {
