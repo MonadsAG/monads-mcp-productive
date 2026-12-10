@@ -186,18 +186,6 @@ export async function updateBookingTool(
     const current = await client.getBooking(params.booking_id);
     const a = current.data.attributes;
 
-    // create_absence caps absences at booking method 1 or 3 on purpose; without
-    // this check the percentage method reaches them through the back door and
-    // sizes somebody's time off against a share of their contract instead of
-    // real hours.
-    if (params.percentage !== undefined && current.data.relationships?.event?.data?.id) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
-        'booking_method_id must be 1 (hours per day) or 3 (total hours) for absences. ' +
-          'Use hours_per_day instead of percentage to change an absence.',
-      );
-    }
-
     const from = params.date_from ? parseDate(params.date_from) : a.started_on;
     const to = params.date_to ? parseDate(params.date_to) : a.ended_on;
     if (to < from) {
@@ -548,7 +536,7 @@ export const updateBookingDefinition = {
       percentage: {
         type: 'number',
         description:
-          'New allocation percentage (1-100). Project bookings only — absences take hours_per_day instead.',
+          'New allocation percentage (1-100) of contracted time. Works for project bookings and absences alike (a partial absence, as "% for N days" in the UI); Productive recomputes the total hours.',
         minimum: 1,
         maximum: 100,
       },

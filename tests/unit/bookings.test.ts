@@ -255,31 +255,37 @@ describe('updateBookingTool', () => {
     expect(client.updateBooking).not.toHaveBeenCalled();
   });
 
-  it('refuses a percentage on an absence, the way create_absence does', async () => {
+  it('switches an absence to a percentage, as create_absence can book one', async () => {
     const client = mockClient({
       getBooking: vi.fn().mockResolvedValue(single(absenceBooking('56'))),
     });
 
-    const error = await caught(
-      updateBookingTool(client, { booking_id: '56', percentage: 50, confirm: true }),
-    );
+    await updateBookingTool(client, { booking_id: '56', percentage: 50, confirm: true });
 
-    expect(error.code).toBe(ErrorCode.InvalidParams);
-    expect(error.message).toContain(
-      'booking_method_id must be 1 (hours per day) or 3 (total hours) for absences',
+    expect(client.updateBooking).toHaveBeenCalledWith(
+      '56',
+      expect.objectContaining({
+        data: expect.objectContaining({
+          attributes: expect.objectContaining({
+            booking_method_id: 2,
+            percentage: 50,
+            total_time: 0,
+            hours: 0,
+            time: 0,
+          }),
+        }),
+      }),
     );
-    expect(error.message).toContain('hours_per_day');
-    expect(client.updateBooking).not.toHaveBeenCalled();
   });
 
-  it('refuses it in the preview path too, before anything is shown', async () => {
+  it('previews a percentage change on an absence without writing it', async () => {
     const client = mockClient({
       getBooking: vi.fn().mockResolvedValue(single(absenceBooking('56'))),
     });
 
-    const error = await caught(updateBookingTool(client, { booking_id: '56', percentage: 50 }));
+    const result = await updateBookingTool(client, { booking_id: '56', percentage: 50 });
 
-    expect(error.code).toBe(ErrorCode.InvalidParams);
+    expect(result.content[0].text).toContain('ABSENCE');
     expect(client.updateBooking).not.toHaveBeenCalled();
   });
 });

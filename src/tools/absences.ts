@@ -10,9 +10,7 @@ import { ProductiveAPIClient } from '../api/client.js';
 import type { ProductiveBooking, ProductiveBookingCreate, ProductiveEvent } from '../api/types.js';
 import {
   BOOKING_METHOD,
-  buildQuantity,
   classifyBooking,
-  countWorkingDays,
   defaultBookingMethod,
   describeApprovalState,
   formatMinutes,
@@ -20,9 +18,8 @@ import {
   isRemoteWorkEvent,
   remoteWorkEventIds,
   resolveAbsenceType,
-  type BookingMethodId,
 } from '../api/bookings-client.js';
-import { contractedMinutes, workingDaysInRange, type AvailabilitySlice } from '../api/capacity.js';
+import { resolveAbsenceAmount, type AbsenceAmount } from './absence-amount.js';
 import { parseDate } from './time-entries.js';
 import { buildIncludeMap, resolveName } from './include-resolver.js';
 import {
@@ -34,30 +31,6 @@ import {
   toNumericId,
   type ToolResult,
 } from './tool-helpers.js';
-
-/**
- * How the absence is sized: working days in the range and hours on each of them.
- *
- * Both halves have to come from the same source. Taking the hours from the
- * person's pattern but the days from the calendar charges a Mon-Thu contract for
- * the Friday too -- a plain week of leave becomes 40h against 32h contracted and
- * comes back out of get_capacity_overview flagged OVERBOOKED.
- */
-function sizeAbsence(
-  slices: AvailabilitySlice[],
-  fromIso: string,
-  toIso: string,
-): { workingDays: number; hoursPerDay: number | null } {
-  const workingDays = workingDaysInRange(slices, fromIso, toIso);
-  const contracted = contractedMinutes(slices, fromIso, toIso);
-
-  // Dividing back out keeps hoursPerDay * workingDays exactly equal to the
-  // contracted minutes, even across a week with uneven days.
-  const hoursPerDay =
-    contracted !== null && contracted > 0 && workingDays > 0 ? contracted / workingDays / 60 : null;
-
-  return { workingDays, hoursPerDay };
-}
 
 /**
  * Match the caller's absence type against the org's list.
@@ -166,11 +139,13 @@ const createAbsenceSchema = z
     date_from: z.string().min(1, 'date_from is required'),
     date_to: z.string().min(1, 'date_to is required'),
     hours_per_day: z.coerce.number().positive().max(24).optional(),
+    percentage: z.coerce.number().min(1).max(100).optional(),
     booking_method_id: z.coerce
       .number()
       .int()
-      .refine((v) => v === 1 || v === 3, {
-        message: 'booking_method_id must be 1 (hours per day) or 3 (total hours) for absences',
+      .refine((v) => v === 1 || v === 2 || v === 3, {
+        message:
+          'booking_method_id must be 1 (hours per day), 2 (percentage) or 3 (total hours) for absences',
       })
       .optional(),
     note: z.string().optional(),
@@ -231,6 +206,28 @@ function describeConflicts(conflicts: ProductiveBooking[], events: ProductiveEve
     .join('\n');
 }
 
+/** The amount lines of the preview: hours per day, or the percentage and its estimate. */
+function describeAmount(amount: AbsenceAmount): string {
+  if (amount.method !== BOOKING_METHOD.PERCENTAGE) {
+    return `Hours per day: ${Math.round((amount.hoursPerDay ?? 0) * 100) / 100}`;
+  }
+  const estimate =
+    amount.estimatedMinutes === null
+      ? "Total: Productive computes it from the person's contract"
+      : `Estimated total: ${formatMinutes(amount.estimatedMinutes)} (Productive computes the final figure from the person's contract)`;
+  return `Amount: ${amount.percentage}% of contracted time per working day\n${estimate}`;
+}
+
+/** Percentage and Productive's own total, for a booking written with method 2. */
+function bookedPercentage(booking: ProductiveBooking): string {
+  const a = booking.attributes;
+  if (a.booking_method_id !== BOOKING_METHOD.PERCENTAGE || typeof a.percentage !== 'number') {
+    return '';
+  }
+  const total = typeof a.total_time === 'number' ? `\nTotal: ${formatMinutes(a.total_time)}` : '';
+  return `\nAmount: ${a.percentage}%${total}`;
+}
+
 export async function createAbsenceTool(
   client: ProductiveAPIClient,
   args: unknown,
@@ -254,37 +251,9 @@ export async function createAbsenceTool(
       event_id: params.event_id,
     });
 
-    const method = (params.booking_method_id ?? defaultBookingMethod(event)) as BookingMethodId;
-
-    // The person's own pattern sizes the absence; countWorkingDays is only the
-    // fallback for somebody with no pattern on file.
     const slices = await personPattern(client, personId);
-    const sized = sizeAbsence(slices, from, to);
-    const workingDays = slices.length > 0 ? sized.workingDays : countWorkingDays(from, to);
-
-    if (workingDays === 0) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
-        `${from} to ${to} contains no working days (weekends only).`,
-      );
-    }
-    if (slices.length > 0 && sized.hoursPerDay === null && params.hours_per_day === undefined) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
-        `This person is not contracted to work on any day between ${from} and ${to}, so there is nothing to book off. Pass hours_per_day explicitly to override.`,
-      );
-    }
-
-    const hoursPerDay = params.hours_per_day ?? sized.hoursPerDay ?? 8;
-    let quantity;
-    try {
-      quantity = buildQuantity(method, { hoursPerDay, workingDays });
-    } catch (error) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
-        error instanceof Error ? error.message : 'Invalid booking amount',
-      );
-    }
+    const amount = resolveAbsenceAmount(params, event, slices, from, to);
+    const { method, quantity, workingDays } = amount;
 
     const remoteTypeIds = new Set(events.filter(isRemoteWorkEvent).map((e) => e.id));
     const conflicts = await overlappingAbsences(client, personId, from, to, remoteTypeIds);
@@ -308,7 +277,7 @@ Person: ${who}${params.person_id === 'me' ? ' (me)' : ''}
 Type: ${event.attributes.name} (event ID ${event.id})${remoteHint}
 Period: ${from} to ${to}
 Working days: ${workingDays}
-Hours per day: ${Math.round(hoursPerDay * 100) / 100}
+${describeAmount(amount)}
 Booking method: ${method}
 ${params.note ? `Note: ${params.note}` : 'No note'}${conflictHint}
 
@@ -363,7 +332,7 @@ Call again with "confirm": true to book it.`,
 
 Type: ${event.attributes.name}${remote ? ' (remote work — the person is working, not away)' : ''}
 Period: ${created.data.attributes.started_on} to ${created.data.attributes.ended_on}
-Working days: ${created.data.attributes.total_working_days ?? workingDays}
+Working days: ${created.data.attributes.total_working_days ?? workingDays}${bookedPercentage(created.data)}
 Status: ${state}
 
 ${created.data.attributes.approved ? 'No approval was required for this person.' : `This is waiting for approval — it is not confirmed ${remote ? 'remote work' : 'time off'} yet.`}`,
@@ -476,9 +445,15 @@ export async function listAbsencesTool(
       const person = resolveName(names, 'people', pid) ?? pid ?? 'Unknown';
       const type = resolveName(names, 'events', eid) ?? `event ${eid ?? '?'}`;
       const total = typeof a.total_time === 'number' ? ` · ${formatMinutes(a.total_time)}` : '';
+      // Keyed on the method, not on the field: a booking switched to hours can
+      // still carry its old percentage, and showing it would misstate the amount.
+      const share =
+        a.booking_method_id === BOOKING_METHOD.PERCENTAGE && typeof a.percentage === 'number'
+          ? ` · ${a.percentage}%`
+          : '';
 
       return `• ${person} — ${type} (ID: ${booking.id})
-  ${a.started_on} to ${a.ended_on} · ${a.total_working_days ?? '?'} working day(s)${total}
+  ${a.started_on} to ${a.ended_on}${share} · ${a.total_working_days ?? '?'} working day(s)${total}
   Status: ${describeApprovalState(booking, { includeReason: params.include_notes })}${params.include_notes && a.note ? `\n  Note: ${a.note}` : ''}`;
     });
 
@@ -518,7 +493,7 @@ export const listAbsenceTypesDefinition = {
 export const createAbsenceDefinition = {
   name: 'create_absence',
   description:
-    'Book an absence (vacation, sick leave, unpaid leave, ...) for a person over a date range. Requires confirmation: the first call returns a summary, then repeat with "confirm": true to write it. Identify the type with absence_type (name, matched against list_absence_types) or event_id. A booked absence is NOT automatically approved — whether it needs approval depends on the person\'s approval policy, and the result reports the actual status. An absence that overlaps one the person already has is refused unless allow_overlap is passed.',
+    'Book an absence (vacation, sick leave, unpaid leave, ...) for a person over a date range. Requires confirmation: the first call returns a summary, then repeat with "confirm": true to write it. Identify the type with absence_type (name, matched against list_absence_types) or event_id. A booked absence is NOT automatically approved — whether it needs approval depends on the person\'s approval policy, and the result reports the actual status. An absence that overlaps one the person already has is refused unless allow_overlap is passed. For a partial absence (e.g. partial incapacity to work) pass percentage: it books a share of the person\'s contracted time per working day, exactly like "% for N days" in the Productive UI.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -547,13 +522,20 @@ export const createAbsenceDefinition = {
       hours_per_day: {
         type: 'number',
         description:
-          "Hours absent per working day. Defaults to the person's own contracted hours for that day, so part-time contracts are not overstated.",
+          "Hours absent per working day. Defaults to the person's own contracted hours for that day, so part-time contracts are not overstated. Cannot be combined with percentage.",
+      },
+      percentage: {
+        type: 'number',
+        description:
+          'Share of the contracted time absent on each working day (1-100), e.g. 20 for a 20 % partial incapacity to work. Books with booking method 2; Productive computes the total hours from the contract. Cannot be combined with hours_per_day.',
+        minimum: 1,
+        maximum: 100,
       },
       booking_method_id: {
         type: 'number',
         description:
-          'Override the booking method: 1 = hours per day, 3 = total hours. Derived from the absence type when omitted.',
-        enum: [1, 3],
+          'Override the booking method: 1 = hours per day, 2 = percentage (needs percentage), 3 = total hours. Derived from the absence type when omitted, and 2 whenever percentage is set.',
+        enum: [1, 2, 3],
       },
       note: { type: 'string', description: 'Optional note' },
       allow_overlap: {

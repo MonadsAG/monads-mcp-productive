@@ -7,6 +7,7 @@ import {
   weeklyHours,
   hoursOnDate,
   contractedMinutes,
+  percentageMinutes,
   bookedMinutes,
   overlapRange,
   summariseCapacity,
@@ -190,6 +191,29 @@ describe('contractedMinutes', () => {
     );
     // Mon+Tue at 8h, Wed-Fri at 4h
     expect(contractedMinutes(changing, '2026-03-02', '2026-03-06')).toBe((2 * 8 + 3 * 4) * 60);
+  });
+});
+
+describe('percentageMinutes', () => {
+  // Reference: sandbox booking 34548413 -- 20 % of a 6.4 h day, October 2026.
+  const marc = parseAvailabilities(JSON.stringify([['2026-08-01', null, pattern(6.4), 1]]));
+
+  it('rounds per day the way Productive does: 20 % x 22 days of 6.4 h = 1694', () => {
+    // Rounding the total instead would give 1690.
+    expect(percentageMinutes(marc, '2026-10-01', '2026-10-31', 20)).toBe(1694);
+  });
+
+  it('only counts the days the contract covers', () => {
+    const fourDay = parseAvailabilities(
+      JSON.stringify([['2024-01-01', null, [8, 8, 8, 8, 0, 0, 0, 8, 8, 8, 8, 0, 0, 0], 1]]),
+    );
+    // Mon-Fri, Friday not worked: 4 x 50 % of 480 min.
+    expect(percentageMinutes(fourDay, '2026-03-02', '2026-03-06', 50)).toBe(960);
+  });
+
+  it('returns null without a pattern and 0 for a range the contract leaves free', () => {
+    expect(percentageMinutes([], '2026-03-02', '2026-03-06', 20)).toBeNull();
+    expect(percentageMinutes(marc, '2026-10-03', '2026-10-04', 20)).toBe(0); // weekend
   });
 });
 

@@ -123,6 +123,7 @@ Bookings are _planned_ assignments, not logged time (that's `time_entries`). One
 resource, two flavours, told apart by which relationship is set:
 
 - **Absence** -> `event_id` set. Tools: `list_absence_types`, `create_absence`, `list_absences`
+  - A partial absence (e.g. 20 % incapacity to work) is `create_absence` with `percentage`: booking method 2, only `percentage` is sent, Productive fills `total_time` itself, **rounding per day** (6.4 h × 20 % = 77 min/day, × 22 = 1694, sandbox reference 34548413). `percentageMinutes` (`src/api/capacity.ts`) reproduces that for the preview. Mutually exclusive with `hours_per_day`.
 - **Project capacity** -> `service_id` set. Tools: `create_booking`, `update_booking`, `list_bookings` (its `project_id` filters server-side)
 - **Either kind** can be removed with `delete_booking` (confirm-gated, names the person and the kind first -- a booking id shows neither)
 - **Utilisation**: `get_capacity_overview`

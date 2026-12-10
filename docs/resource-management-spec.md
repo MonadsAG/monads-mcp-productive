@@ -345,14 +345,20 @@ Felder:
 
 **Wahl von `booking_method_id`** — für beide Fälle praktisch bestätigt:
 
-| `half_day_bookings` | `booking_method_id` | mitzugeben       |
-| ------------------- | ------------------- | ---------------- |
-| `true`              | 1 = Hours per day   | `hours` + `time` |
-| `false`             | 3 = Total hours     | `total_time`     |
+| `half_day_bookings`          | `booking_method_id` | mitzugeben       |
+| ---------------------------- | ------------------- | ---------------- |
+| `true`                       | 1 = Hours per day   | `hours` + `time` |
+| `false`                      | 3 = Total hours     | `total_time`     |
+| (egal), `percentage` gesetzt | 2 = Percentage      | nur `percentage` |
 
 Wenn das Tool die Methode selbst wählt, sollte sie trotzdem
 **überschreibbar** bleiben — die Zuordnung ist eine sinnvolle Voreinstellung,
 keine von der API erzwungene Regel.
+
+Teilzeit-Absenzen (z. B. teilweise Arbeitsunfähigkeit) bucht `create_absence`
+mit `percentage` als Methode 2, genau wie «% für N Tage» in der UI. Productive
+berechnet `total_time` selbst, und zwar tageweise gerundet (Journal, Abschnitt
+14). `percentage` und `hours_per_day` schliessen sich aus.
 
 _Randnotiz: Bei Methode 3 liefert die Response `time: 0` statt `null`._
 

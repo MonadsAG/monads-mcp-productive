@@ -183,6 +183,38 @@ export function contractedMinutes(
   return covered ? Math.round(hours * 60) : null;
 }
 
+/**
+ * Minutes a percentage absence (booking method 2) comes to over a date range.
+ *
+ * Rounded per day, not over the total, because that is how Productive computes
+ * `total_time` itself: reference booking 34548413 in the sandbox is 20 % of a
+ * 6.4 h day for 22 days, round(76.8) = 77 min x 22 = 1694 -- not the 1690 that
+ * `contractedMinutes x 20 %` gives. Every sampled percentage absence matched
+ * the per-day rule. Returns null only when no day is covered by any slice.
+ */
+export function percentageMinutes(
+  slices: AvailabilitySlice[],
+  startIso: string,
+  endIso: string,
+  percentage: number,
+): number | null {
+  if (slices.length === 0) return null;
+
+  let minutes = 0;
+  let covered = false;
+
+  for (const date of datesInRange(startIso, endIso)) {
+    const iso = toIso(date);
+    const slice = sliceForDate(slices, iso);
+    if (!slice) continue;
+    covered = true;
+    const dayMinutes = Math.round(hoursOnDate(slice, iso) * 60);
+    if (dayMinutes > 0) minutes += Math.round((dayMinutes * percentage) / 100);
+  }
+
+  return covered ? minutes : null;
+}
+
 /** The part of a booking that falls inside the queried range, or null. */
 export function overlapRange(
   booking: ProductiveBooking,
