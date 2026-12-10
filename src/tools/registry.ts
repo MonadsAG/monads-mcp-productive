@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import type { ProductiveAPIClient } from '../api/client.js';
 import type { Config } from '../config/index.js';
+import type { ToolResult } from './tool-helpers.js';
 import {
   CallToolRequestSchema,
   ErrorCode,
@@ -267,6 +268,7 @@ import {
   createEntitlementDefinition,
 } from './entitlement-definitions.js';
 import { getCapacityOverviewTool, getCapacityOverviewDefinition } from './capacity.js';
+import { getUtilizationTool, getUtilizationDefinition } from './utilization.js';
 
 /** All tool definitions for ListTools, optionally filtered to an enabled toolset. */
 export function getToolDefinitions(enabledToolNames?: Set<string> | null) {
@@ -388,6 +390,7 @@ export function getToolDefinitions(enabledToolNames?: Set<string> | null) {
     updateEntitlementDefinition,
     createEntitlementDefinition,
     getCapacityOverviewDefinition,
+    getUtilizationDefinition,
   ] satisfies ReadonlyArray<{ name: string; annotations: ToolAnnotations }>;
 
   if (!enabledToolNames) return all;
@@ -401,7 +404,7 @@ export async function handleToolCall(
   apiClient: ProductiveAPIClient,
   config: Config,
   enabledToolNames?: Set<string> | null,
-): Promise<{ content: Array<{ type: string; text: string }> }> {
+): Promise<ToolResult> {
   if (enabledToolNames && !enabledToolNames.has(name)) {
     const toolset = findToolsetForName(name);
     throw new McpError(
@@ -640,6 +643,8 @@ export async function handleToolCall(
       return await createEntitlementTool(apiClient, args, config);
     case 'get_capacity_overview':
       return await getCapacityOverviewTool(apiClient, args, config);
+    case 'get_utilization':
+      return await getUtilizationTool(apiClient, args, config);
     default:
       throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
   }

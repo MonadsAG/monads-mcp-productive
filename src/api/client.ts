@@ -347,6 +347,34 @@ export class ProductiveAPIClient {
     return this.makeRequest<ProductiveResponse<ProductivePerson>>(path);
   }
 
+  /**
+   * List employees -- people with HR type 1 -- with their subsidiary sideloaded.
+   *
+   * `hrm_type_id` is the explicit marker that separates employees (1) from
+   * contacts (2); placeholders carry none (all verified live against the
+   * sandbox, where a filter of 1 returns exactly the 8 employees). No status
+   * filter on purpose: somebody who left during the report window still has
+   * hours in it. `ids` narrows to a comma-separated list via `filter[id]`.
+   */
+  async listEmployees(params: {
+    ids?: string[];
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductivePerson>> {
+    const queryParams = new URLSearchParams();
+    queryParams.append('filter[hrm_type_id]', '1');
+    queryParams.append('include', 'subsidiary');
+    if (params.ids && params.ids.length > 0) {
+      queryParams.append('filter[id]', params.ids.join(','));
+    }
+    if (params.limit) queryParams.append('page[size]', params.limit.toString());
+    if (params.page) queryParams.append('page[number]', params.page.toString());
+
+    return this.makeRequest<ProductiveResponse<ProductivePerson>>(
+      `people?${queryParams.toString()}`,
+    );
+  }
+
   async getPerson(personId: string): Promise<ProductiveSingleResponse<ProductivePerson>> {
     return this.makeRequest<ProductiveSingleResponse<ProductivePerson>>(`people/${personId}`);
   }

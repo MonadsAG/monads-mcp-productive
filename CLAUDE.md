@@ -116,6 +116,7 @@ Sections group a budget's services, e.g. by project phase (`src/tools/budget-sec
 | `docs`                | folders (boards) + pages, incl. `list_page_children` (page hierarchy)                                                                                            |
 | `todos`               | todos                                                                                                                                                            |
 | `resource_management` | absences (types, create, list), project capacity bookings (create/update/delete/list), capacity overview, time-off allowances (entitlements: list/update/create) |
+| `analytics`           | `get_utilization` (utilization KPIs as structured JSON)                                                                                                          |
 
 ## Resource Management (Absences & Capacity)
 
@@ -218,6 +219,26 @@ is unit-testable without mocks.
 
 Full specification: `docs/resource-management-spec.md`; evidence and rejected
 assumptions: `docs/resource-management-journal.md`.
+
+## Utilization KPIs (`get_utilization`)
+
+Read-only, returns `structuredContent` validated by its `outputSchema` (the first tool here that
+does; `ToolResult.structuredContent` is optional for all others). Pure arithmetic in
+`src/api/utilization.ts`, Productive reads in `src/tools/utilization-data.ts`, contract in
+`src/tools/utilization-schema.ts`. Full definitions and deviations from the hub's KPI doc:
+`docs/utilization-spec.md` -- the code is binding, `meta.definition_version` names the revision.
+
+- **Public holidays are booked absences**, not calendar days: only an absence of a type listed in
+  `PRODUCTIVE_HOLIDAY_EVENT_IDS` lands in `holidays_h`. Productive's holiday calendar is not read.
+- **Employees = `hrm_type_id` 1** (`listEmployees`, server-side). Contacts are 2, placeholders
+  carry none -- verified live. No status filter: people who left in the window keep their hours.
+- **Team view is role-gated** by `PRODUCTIVE_TEAM_VIEW_ROLE_IDS` (the caller's `role_id`). A
+  regular token still lists colleagues as people but none of their time, which would read as 0 %.
+- **`billable_time` reconciles with Productive's own report** (`reports/time_entry_reports`,
+  `group=person`) to the minute -- the integration test uses that report as its oracle.
+- **Node's `fetch` ignores `HTTPS_PROXY`**: in a cloud session the integration tests need
+  `NODE_USE_ENV_PROXY=1` (Node >= 22.21), otherwise the proxy-injected sandbox token never arrives
+  and every call answers 401.
 
 ## Adding New Tools
 
@@ -376,18 +397,22 @@ credentials and fails the file instead of skipping it.
 
 All secrets are set via `wrangler secret put` (production) or `.dev.vars` (local dev). See [README.md](README.md#deploy-your-own) for the full deployment guide.
 
-| Variable                  | Description                                                                      |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `PRODUCTIVE_API_TOKEN`    | Legacy stdio fallback only — NOT used by the Worker (per-user PATs replace it)   |
-| `PRODUCTIVE_ORG_ID`       | Organization ID with slug (shared across users)                                  |
-| `PRODUCTIVE_API_BASE_URL` | API base URL (default: production)                                               |
-| `PRODUCTIVE_USER_ID`      | stdio only, optional: person ID behind "me" -- resolved from the token if unset  |
-| `PRODUCTIVE_TOOLSETS`     | Optional, comma-separated toolset names to enable (default: all — see Toolsets)  |
-| `ENTRA_CLIENT_ID`         | Entra App Registration client ID                                                 |
-| `ENTRA_CLIENT_SECRET`     | Entra App Registration client secret                                             |
-| `ENTRA_TENANT_ID`         | Entra directory (tenant) ID                                                      |
-| `COOKIE_ENCRYPTION_KEY`   | Random hex key for cookie signing (HMAC)                                         |
-| `PAT_ENC_KEY`             | Hex 32-byte key (`openssl rand -hex 32`) for AES-256-GCM per-user PAT encryption |
+| Variable                         | Description                                                                      |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| `PRODUCTIVE_API_TOKEN`           | Legacy stdio fallback only — NOT used by the Worker (per-user PATs replace it)   |
+| `PRODUCTIVE_ORG_ID`              | Organization ID with slug (shared across users)                                  |
+| `PRODUCTIVE_API_BASE_URL`        | API base URL (default: production)                                               |
+| `PRODUCTIVE_USER_ID`             | stdio only, optional: person ID behind "me" -- resolved from the token if unset  |
+| `PRODUCTIVE_TOOLSETS`            | Optional, comma-separated toolset names to enable (default: all — see Toolsets)  |
+| `PRODUCTIVE_TEAM_VIEW_ROLE_IDS`  | Optional, `get_utilization`: role ids that see every employee (unset: own row)   |
+| `PRODUCTIVE_HOLIDAY_EVENT_IDS`   | Optional, `get_utilization`: absence types that are public holidays              |
+| `PRODUCTIVE_ABSENCE_SERVICE_IDS` | Optional, `get_utilization`: services absences are still booked on as time       |
+| `PRODUCTIVE_TIMEZONE`            | Optional, `get_utilization`: "today" and `generated_at` (default Europe/Zurich)  |
+| `ENTRA_CLIENT_ID`                | Entra App Registration client ID                                                 |
+| `ENTRA_CLIENT_SECRET`            | Entra App Registration client secret                                             |
+| `ENTRA_TENANT_ID`                | Entra directory (tenant) ID                                                      |
+| `COOKIE_ENCRYPTION_KEY`          | Random hex key for cookie signing (HMAC)                                         |
+| `PAT_ENC_KEY`                    | Hex 32-byte key (`openssl rand -hex 32`) for AES-256-GCM per-user PAT encryption |
 
 KV namespaces (`wrangler.jsonc`): `OAUTH_KV`, `USER_MAPPING_KV` (oid → person ID cache), `USER_PAT_KV` (encrypted per-user PATs, keyed by Entra oid).
 
