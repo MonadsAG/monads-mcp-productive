@@ -48,18 +48,28 @@ export interface UtilizationData {
 }
 
 /**
+ * Productive permissions that let somebody read every colleague's figures:
+ * all time entries and all absences, plus all project bookings for the
+ * forecast. Read from the caller's role by Productive itself -- nothing to
+ * configure. The "restricted" variants (only some projects or subordinates)
+ * do not qualify: a partial view would report the rest at 0 %.
+ */
+export const TEAM_VIEW_PERMISSIONS = ['time_entries_view_all', 'time_off_bookings_view_all'];
+export const FORECAST_PERMISSIONS = ['service_bookings_view_all'];
+
+/**
  * Whose rows the caller may see.
  *
  * The caller's own token already limits what Productive returns, but a regular
  * user still sees colleagues as people while seeing none of their time -- they
- * would show up at 0 % utilization. So unless the caller's Productive role is
- * one of the configured team-view roles, the report covers the caller alone.
+ * would show up at 0 % utilization. So unless the caller holds the team-view
+ * permissions in Productive, the report covers the caller alone.
  */
 export async function resolveAudience(
   client: ProductiveAPIClient,
   callerId: string | undefined,
-  teamViewRoleIds: ReadonlySet<string>,
   requested: string[] | undefined,
+  includeForecast: boolean,
 ): Promise<Audience> {
   if (!callerId) {
     throw new McpError(
@@ -67,17 +77,17 @@ export async function resolveAudience(
       'get_utilization needs to know who is calling (PRODUCTIVE_USER_ID could not be resolved), because it decides whose rows may be shown.',
     );
   }
-  const caller = await client.getPerson(callerId);
-  const roleId = caller.data.attributes.role_id;
-  if (roleId !== undefined && roleId !== null && teamViewRoleIds.has(String(roleId))) {
+  const needed = includeForecast
+    ? [...TEAM_VIEW_PERMISSIONS, ...FORECAST_PERMISSIONS]
+    : TEAM_VIEW_PERMISSIONS;
+  if (await client.personHasPermissions(callerId, needed)) {
     return { ids: requested && requested.length > 0 ? requested : null, warnings: [] };
   }
 
   const warnings: Warning[] = [
     {
       code: 'restricted_to_caller',
-      message:
-        "Only the caller's own row is reported: their Productive role is not one of PRODUCTIVE_TEAM_VIEW_ROLE_IDS.",
+      message: `Only the caller's own row is reported: their Productive role lacks ${needed.join(' + ')}, so colleagues' figures would be incomplete.`,
     },
   ];
   if (requested && requested.length > 0 && !requested.includes(callerId)) {

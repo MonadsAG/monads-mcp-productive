@@ -19,8 +19,11 @@ const NOVEMBER = { date_from: '2026-11-01', date_to: '2026-11-30' };
 const FULL_TIME = JSON.stringify([
   ['2020-01-01', null, [8, 8, 8, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0], 44853],
 ]);
-const PARTNER_ROLE = 1;
-const USER_ROLE = 3;
+/** What Productive resolves from a partner's role: all time, absences and bookings. */
+const PARTNER = {
+  permissions: ['time_entries_view_all', 'time_off_bookings_view_all', 'service_bookings_view_all'],
+};
+const STAFF = ['time_entries_manage_self', 'time_off_bookings_view_self'];
 
 function person(
   id: string,
@@ -38,7 +41,7 @@ function person(
       availabilities: FULL_TIME,
       hrm_type_id: 1,
       placeholder: false,
-      role_id: USER_ROLE,
+      permissions: STAFF,
       deactivated_at: null,
       ...attrs,
     },
@@ -78,15 +81,16 @@ interface Fixture {
   people: ProductivePerson[];
   entries?: ProductiveTimeEntry[];
   bookings?: ProductiveBooking[];
-  caller?: ProductivePerson;
 }
 
 function client(fixture: Fixture) {
   const entries = fixture.entries ?? [];
   const mock = {
-    getPerson: vi.fn(async (id: string) => ({
-      data: fixture.caller ?? fixture.people.find((p) => p.id === id),
-    })),
+    // Mirrors filter[id] + filter[permissions]: true only when every slug is held.
+    personHasPermissions: vi.fn(async (id: string, slugs: string[]) => {
+      const held: string[] = fixture.people.find((p) => p.id === id)?.attributes.permissions ?? [];
+      return slugs.every((slug) => held.includes(slug));
+    }),
     listEmployees: vi.fn(async (params: { ids?: string[] }) => {
       // Mirrors the server: hrm_type_id=1 and the optional id filter.
       const rows = fixture.people.filter(
@@ -103,19 +107,12 @@ function client(fixture: Fixture) {
   return mock as typeof mock & ProductiveAPIClient;
 }
 
-const partnerConfig = {
-  PRODUCTIVE_USER_ID: '1',
-  PRODUCTIVE_TEAM_VIEW_ROLE_IDS: String(PARTNER_ROLE),
-  PRODUCTIVE_HOLIDAY_EVENT_IDS: '136900',
-};
+const partnerConfig = { PRODUCTIVE_USER_ID: '1' };
 
 describe('get_utilization: output contract', () => {
   it('AC1: the result validates against the published output schema', async () => {
     const c = client({
-      people: [
-        person('1', 'Anna', { role_id: PARTNER_ROLE, title: 'Partner' }),
-        person('2', 'Ben'),
-      ],
+      people: [person('1', 'Anna', { ...PARTNER, title: 'Partner' }), person('2', 'Ben')],
       entries: [entry('e1', '2', '2026-11-03', 480)],
     });
     const result = await getUtilization(c, NOVEMBER, partnerConfig, NOW);
@@ -128,7 +125,7 @@ describe('get_utilization: output contract', () => {
   });
 
   it('returns structuredContent and the same JSON as text', async () => {
-    const c = client({ people: [person('1', 'Anna', { role_id: PARTNER_ROLE })] });
+    const c = client({ people: [person('1', 'Anna', PARTNER)] });
     const out = await getUtilizationTool(c, NOVEMBER, partnerConfig);
     expect(out.structuredContent).toBeDefined();
     expect(JSON.parse(out.content[0].text)).toEqual(out.structuredContent);
@@ -136,11 +133,7 @@ describe('get_utilization: output contract', () => {
 
   it('fills meta and sorts rows by name, deterministically', async () => {
     const c = client({
-      people: [
-        person('3', 'Zora'),
-        person('1', 'Anna', { role_id: PARTNER_ROLE }),
-        person('2', 'Ben'),
-      ],
+      people: [person('3', 'Zora'), person('1', 'Anna', PARTNER), person('2', 'Ben')],
     });
     const result = await getUtilization(c, NOVEMBER, partnerConfig, NOW);
     expect(result.rows.map((r) => r.person_name)).toEqual([
@@ -162,7 +155,7 @@ describe('get_utilization: output contract', () => {
   });
 
   it('person_period by month yields one row per person and month', async () => {
-    const c = client({ people: [person('1', 'Anna', { role_id: PARTNER_ROLE })] });
+    const c = client({ people: [person('1', 'Anna', PARTNER)] });
     const result = await getUtilization(
       c,
       { date_from: '2026-10-01', date_to: '2026-11-30', group_by: 'person_period' },
@@ -180,7 +173,7 @@ describe('get_utilization: who is reported on', () => {
   it('AC8: placeholders and contacts never appear', async () => {
     const c = client({
       people: [
-        person('1', 'Anna', { role_id: PARTNER_ROLE }),
+        person('1', 'Anna', PARTNER),
         person('2', 'Berater', { hrm_type_id: null, placeholder: true }),
         person('3', 'Kunde', { hrm_type_id: 2 }),
         // A placeholder that somehow carries HR type 1 is still left out.
@@ -194,7 +187,7 @@ describe('get_utilization: who is reported on', () => {
   it('keeps somebody who left during the window, pro-rated; drops who left before', async () => {
     const c = client({
       people: [
-        person('1', 'Anna', { role_id: PARTNER_ROLE }),
+        person('1', 'Anna', PARTNER),
         person('2', 'Ben', { deactivated_at: '2026-11-13T17:00:00.000+01:00' }),
         person('3', 'Cleo', { deactivated_at: '2026-10-15T17:00:00.000+02:00' }),
       ],
@@ -209,7 +202,7 @@ describe('get_utilization: who is reported on', () => {
 
   it('AC9: a caller without a team-view role gets only their own row', async () => {
     const c = client({
-      people: [person('1', 'Anna', { role_id: PARTNER_ROLE }), person('2', 'Ben')],
+      people: [person('1', 'Anna', PARTNER), person('2', 'Ben')],
     });
     const result = await getUtilization(
       c,
@@ -224,7 +217,7 @@ describe('get_utilization: who is reported on', () => {
 
   it('AC9: asking for somebody else without the role returns no rows and fetches nothing', async () => {
     const c = client({
-      people: [person('1', 'Anna', { role_id: PARTNER_ROLE }), person('2', 'Ben')],
+      people: [person('1', 'Anna', PARTNER), person('2', 'Ben')],
     });
     const result = await getUtilization(
       c,
@@ -236,12 +229,41 @@ describe('get_utilization: who is reported on', () => {
     expect(c.listTimeEntries).not.toHaveBeenCalled();
   });
 
-  it('without any configured team-view role everybody is restricted to themselves', async () => {
+  it('a role that may see absences but not all time entries is restricted', async () => {
+    // Like "Manager (with restricted access)" in the sandbox.
     const c = client({
-      people: [person('1', 'Anna', { role_id: PARTNER_ROLE }), person('2', 'Ben')],
+      people: [
+        person('1', 'Anna', { permissions: ['time_off_bookings_view_all'] }),
+        person('2', 'Ben'),
+      ],
     });
-    const result = await getUtilization(c, NOVEMBER, { PRODUCTIVE_USER_ID: '1' }, NOW);
+    const result = await getUtilization(c, NOVEMBER, partnerConfig, NOW);
     expect(result.rows.map((r) => r.person_id)).toEqual(['1']);
+    expect(c.personHasPermissions).toHaveBeenCalledWith('1', [
+      'time_entries_view_all',
+      'time_off_bookings_view_all',
+    ]);
+  });
+
+  it('the forecast additionally needs all project bookings', async () => {
+    const c = client({
+      people: [
+        person('1', 'Anna', {
+          permissions: ['time_entries_view_all', 'time_off_bookings_view_all'],
+        }),
+        person('2', 'Ben'),
+      ],
+    });
+    const plain = await getUtilization(c, NOVEMBER, partnerConfig, NOW);
+    expect(plain.rows).toHaveLength(2);
+    const forecast = await getUtilization(
+      c,
+      { ...NOVEMBER, include_forecast: true },
+      partnerConfig,
+      NOW,
+    );
+    expect(forecast.rows.map((r) => r.person_id)).toEqual(['1']);
+    expect(forecast.meta.warnings[0].message).toContain('service_bookings_view_all');
   });
 
   it('refuses to run when the caller is unknown', async () => {
@@ -251,7 +273,7 @@ describe('get_utilization: who is reported on', () => {
 
   it('person_ids narrows the team view server-side', async () => {
     const c = client({
-      people: [person('1', 'Anna', { role_id: PARTNER_ROLE }), person('2', 'Ben')],
+      people: [person('1', 'Anna', PARTNER), person('2', 'Ben')],
     });
     const result = await getUtilization(c, { ...NOVEMBER, person_ids: ['2'] }, partnerConfig, NOW);
     expect(result.rows.map((r) => r.person_id)).toEqual(['2']);
@@ -269,7 +291,7 @@ describe('get_utilization: completeness of the data', () => {
       if (weekday === 0 || weekday === 6) continue;
       for (let i = 0; i < 12; i += 1) entries.push(entry(`${date}-${i}`, '1', date, 40));
     }
-    const c = client({ people: [person('1', 'Anna', { role_id: PARTNER_ROLE })], entries });
+    const c = client({ people: [person('1', 'Anna', PARTNER)], entries });
     const result = await getUtilization(c, NOVEMBER, partnerConfig, NOW);
 
     expect(entries).toHaveLength(252);
@@ -280,26 +302,15 @@ describe('get_utilization: completeness of the data', () => {
   });
 
   it('warns when the rows read do not add up to the count Productive reported', async () => {
-    const c = client({ people: [person('1', 'Anna', { role_id: PARTNER_ROLE })] });
+    const c = client({ people: [person('1', 'Anna', PARTNER)] });
     c.listTimeEntries.mockResolvedValue(page([entry('e1', '1', '2026-11-03', 60)], 2));
     const result = await getUtilization(c, NOVEMBER, partnerConfig, NOW);
     expect(result.meta.warnings.map((w) => w.code)).toContain('count_mismatch');
   });
-
-  it('says so when no holiday absence type is configured', async () => {
-    const c = client({ people: [person('1', 'Anna', { role_id: PARTNER_ROLE })] });
-    const result = await getUtilization(
-      c,
-      NOVEMBER,
-      { PRODUCTIVE_USER_ID: '1', PRODUCTIVE_TEAM_VIEW_ROLE_IDS: '1' },
-      NOW,
-    );
-    expect(result.meta.warnings.map((w) => w.code)).toEqual(['holiday_types_not_configured']);
-  });
 });
 
 describe('get_utilization: input', () => {
-  const c = client({ people: [person('1', 'Anna', { role_id: PARTNER_ROLE })] });
+  const c = client({ people: [person('1', 'Anna', PARTNER)] });
 
   it.each([
     [{ date_from: '2026-11-30', date_to: '2026-11-01' }, /before date_from/],

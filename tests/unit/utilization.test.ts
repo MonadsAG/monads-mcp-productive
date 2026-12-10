@@ -27,7 +27,6 @@ const DECEMBER = { start: '2026-12-01', end: '2026-12-31' };
 const HOLIDAY_EVENT = '136900';
 const VACATION_EVENT = '133714';
 const REMOTE_EVENT = '197696';
-const ABSENCE_SERVICE = '555';
 
 function weekly(mon: number, tue: number, wed: number, thu: number, fri: number): number[] {
   const week = [mon, tue, wed, thu, fri, 0, 0];
@@ -50,8 +49,6 @@ const FULL_TIME = [slice(weekly(8, 8, 8, 8, 8))];
 
 function settings(overrides: Partial<UtilizationSettings> = {}): UtilizationSettings {
   return {
-    holidayEventIds: new Set([HOLIDAY_EVENT]),
-    absenceServiceIds: new Set([ABSENCE_SERVICE]),
     remoteEventIds: new Set([REMOTE_EVENT]),
     today: '2026-12-10',
     includeForecast: false,
@@ -84,12 +81,7 @@ function projectBooking(from: string, to: string, hoursPerDay: number): Producti
 }
 
 let entryId = 0;
-function entry(
-  date: string,
-  minutes: number,
-  billable: number,
-  serviceId = '42',
-): ProductiveTimeEntry {
+function entry(date: string, minutes: number, billable: number): ProductiveTimeEntry {
   entryId += 1;
   return {
     id: String(entryId),
@@ -101,7 +93,7 @@ function entry(
       created_at: '2026-12-01T00:00:00Z',
       updated_at: '2026-12-01T00:00:00Z',
     },
-    relationships: { service: { data: { id: serviceId, type: 'services' } } },
+    relationships: { service: { data: { id: '42', type: 'services' } } },
   };
 }
 
@@ -256,29 +248,16 @@ describe('computeRow: holidays and absences', () => {
       { bookings: [absence(HOLIDAY_EVENT, '2026-12-25', '2026-12-25', 480)], entries: [] },
       settings(),
     );
-    // December 2026: 23 weekdays.
+    // December 2026: 23 weekdays. The holiday is an absence like any other.
     expect(row.capacity_gross_h).toBe(184);
-    expect(row.holidays_h).toBe(8);
-    expect(row.absence_h).toBe(0);
+    expect(row.absence_h).toBe(8);
     expect(row.capacity_net_h).toBe(176);
   });
 
   it('a holiday that is not booked does not reduce capacity -- the calendar alone decides nothing', () => {
     const row = computeRow(person(FULL_TIME), DECEMBER, { bookings: [], entries: [] }, settings());
-    expect(row.holidays_h).toBe(0);
+    expect(row.absence_h).toBe(0);
     expect(row.capacity_net_h).toBe(184);
-  });
-
-  it('without configured holiday types a booked holiday counts as absence; net is the same', () => {
-    const row = computeRow(
-      person(FULL_TIME),
-      DECEMBER,
-      { bookings: [absence(HOLIDAY_EVENT, '2026-12-25', '2026-12-25', 480)], entries: [] },
-      settings({ holidayEventIds: new Set() }),
-    );
-    expect(row.holidays_h).toBe(0);
-    expect(row.absence_h).toBe(8);
-    expect(row.capacity_net_h).toBe(176);
   });
 
   it('counts only the part of a vacation that falls inside the period', () => {
@@ -337,22 +316,6 @@ describe('computeRow: holidays and absences', () => {
     expect(row.absence_h).toBe(0);
     expect(row.data_quality_flags).not.toContain('pending_absences');
   });
-
-  it('AC11: time on an absence service moves from booked to absence and is flagged', () => {
-    const row = computeRow(
-      person(FULL_TIME),
-      NOVEMBER,
-      {
-        bookings: [],
-        entries: [entry('2026-11-03', 480, 0, ABSENCE_SERVICE), entry('2026-11-04', 480, 480)],
-      },
-      settings(),
-    );
-    expect(row.booked_h).toBe(8);
-    expect(row.absence_h).toBe(8);
-    expect(row.capacity_net_h).toBe(160);
-    expect(row.data_quality_flags).toContain('absence_booked_as_time');
-  });
 });
 
 describe('computeRow: time and ratios', () => {
@@ -391,7 +354,7 @@ describe('computeRow: time and ratios', () => {
     expect(row.booked_h).toBe(0);
   });
 
-  it('completeness counts holidays and absences as covered time', () => {
+  it('completeness counts absences, booked holidays included, as covered time', () => {
     // 168 h gross: 8 h holiday + 40 h vacation + 120 h tracked = complete.
     const entries = Array.from({ length: 15 }, (_, i) =>
       entry(`2026-11-${String(10 + i).padStart(2, '0')}`, 480, 480),

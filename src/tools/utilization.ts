@@ -17,7 +17,7 @@ import {
   type UtilizationSettings,
 } from '../api/utilization.js';
 import { dateInTimeZone, splitPeriods, timestampInTimeZone } from '../api/utilization-periods.js';
-import { DEFAULT_TIMEZONE, parseIdList } from '../config/utilization-config.js';
+import { DEFAULT_TIMEZONE } from '../config/utilization-config.js';
 import { coerceBoolean, rethrowToolError, type ToolResult } from './tool-helpers.js';
 import { utilizationInputSchema, utilizationOutputSchema } from './utilization-schema.js';
 import {
@@ -62,9 +62,6 @@ type Input = z.infer<typeof inputSchema>;
 /** The deployment settings this tool reads; a subset of both configs. */
 export interface UtilizationToolConfig {
   PRODUCTIVE_USER_ID?: string;
-  PRODUCTIVE_HOLIDAY_EVENT_IDS?: string;
-  PRODUCTIVE_ABSENCE_SERVICE_IDS?: string;
-  PRODUCTIVE_TEAM_VIEW_ROLE_IDS?: string;
   PRODUCTIVE_TIMEZONE?: string;
 }
 
@@ -128,17 +125,6 @@ function buildRows(
   );
 }
 
-function configWarnings(holidayEventIds: ReadonlySet<string>): Warning[] {
-  if (holidayEventIds.size > 0) return [];
-  return [
-    {
-      code: 'holiday_types_not_configured',
-      message:
-        'PRODUCTIVE_HOLIDAY_EVENT_IDS is not set, so booked public holidays are reported under absence_h and holidays_h is 0. capacity_net_h is unaffected.',
-    },
-  ];
-}
-
 /**
  * Run the report. `now` is injectable so tests can pin "today"; the tool
  * itself always passes the current time.
@@ -151,13 +137,12 @@ export async function getUtilization(
 ): Promise<UtilizationResult> {
   const params = parseInput(args);
   const timezone = config.PRODUCTIVE_TIMEZONE?.trim() || DEFAULT_TIMEZONE;
-  const holidayEventIds = parseIdList(config.PRODUCTIVE_HOLIDAY_EVENT_IDS);
 
   const audience = await resolveAudience(
     client,
     config.PRODUCTIVE_USER_ID,
-    parseIdList(config.PRODUCTIVE_TEAM_VIEW_ROLE_IDS),
     params.person_ids,
+    params.include_forecast,
   );
   const data = await gatherUtilizationData(client, audience, {
     start: params.date_from,
@@ -165,8 +150,6 @@ export async function getUtilization(
   });
 
   const settings: UtilizationSettings = {
-    holidayEventIds,
-    absenceServiceIds: parseIdList(config.PRODUCTIVE_ABSENCE_SERVICE_IDS),
     remoteEventIds: data.remoteEventIds,
     today: dateInTimeZone(now, timezone),
     includeForecast: params.include_forecast,
@@ -181,7 +164,7 @@ export async function getUtilization(
       generated_at: timestampInTimeZone(now, timezone),
       timezone,
       truncated: data.truncated,
-      warnings: [...audience.warnings, ...configWarnings(holidayEventIds), ...data.warnings],
+      warnings: [...audience.warnings, ...data.warnings],
     },
     rows: buildRows(data, params, settings),
   };
@@ -206,7 +189,7 @@ export async function getUtilizationTool(
 export const getUtilizationDefinition = {
   name: 'get_utilization',
   description:
-    'Utilization KPIs per employee as structured JSON, computed server-side: gross and net capacity (working pattern minus booked holidays and absences), tracked and billable time, total and billable utilization, timesheet completeness, an optional forecast from project bookings, and data-quality flags. One flat row per person, or per person and week/month. Use it for utilization dashboards and questions such as "how billable was the team in November?". Hours are decimal numbers and ratios are unrounded values between 0 and 1 -- round only for display. Not for listing individual time entries (list_time_entries) or planning free capacity (get_capacity_overview). Read-only. Absence notes and reasons are never returned. Callers whose role is not configured for the team view get their own row only.',
+    'Utilization KPIs per employee as structured JSON, computed server-side: gross and net capacity (working pattern minus booked absences, public holidays included), tracked and billable time, total and billable utilization, timesheet completeness, an optional forecast from project bookings, and data-quality flags. One flat row per person, or per person and week/month. Use it for utilization dashboards and questions such as "how billable was the team in November?". Hours are decimal numbers and ratios are unrounded values between 0 and 1 -- round only for display. Not for listing individual time entries (list_time_entries) or planning free capacity (get_capacity_overview). Read-only. Absence notes and reasons are never returned. Only callers whose Productive role may see all time entries and absences get the whole team; everyone else gets their own row.',
   inputSchema: utilizationInputSchema,
   outputSchema: utilizationOutputSchema,
   annotations: { title: 'Utilization KPIs', readOnlyHint: true, openWorldHint: true },

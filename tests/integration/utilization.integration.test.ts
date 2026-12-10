@@ -3,7 +3,6 @@ import { getConfig, type Config } from '../../src/config/index.js';
 import { ProductiveAPIClient } from '../../src/api/client.js';
 import type { ProductiveBooking, ProductiveResponse } from '../../src/api/types.js';
 import { getUtilization, type UtilizationResult } from '../../src/tools/utilization.js';
-import { parseIdList } from '../../src/config/utilization-config.js';
 
 /**
  * get_utilization against the live sandbox, checked against sources the tool
@@ -14,15 +13,17 @@ import { parseIdList } from '../../src/config/utilization-config.js';
  *     grouped by person) to 0.01 h. The tool sums raw time entries; the report
  *     is computed by Productive, so agreement proves the paging, the person
  *     filter and the choice of `billable_time`.
- *   - AC5: holidays_h must equal the raw `total_time` of the approved holiday
- *     bookings that lie wholly inside the window -- no proration involved.
- *   - capacity_net = gross - holidays - absence on every row.
+ *   - AC5: absence_h must equal the raw `total_time` of the approved time-off
+ *     bookings (public holidays included) that lie wholly inside the window --
+ *     no proration involved.
+ *   - capacity_net = gross - absence on every row.
+ *   - The team view comes from the caller's Productive permissions alone.
  *   - The response time stays under the 20 s the requirement sets.
  *
- * Needs PRODUCTIVE_USER_ID (a caller whose role is in
- * PRODUCTIVE_TEAM_VIEW_ROLE_IDS) and PRODUCTIVE_HOLIDAY_EVENT_IDS in .dev.vars;
- * without the token the file skips. Read-only: nothing to clean up. Only ids
- * and hours are logged, never names or notes.
+ * Needs PRODUCTIVE_USER_ID, a caller whose role may see all time entries and
+ * absences (an admin); without the token the file skips. Nothing else is
+ * configured. Read-only: nothing to clean up. Only ids and hours are logged,
+ * never names or notes.
  *
  *     npx vitest run tests/integration/utilization.integration.test.ts \
  *       --reporter=verbose --disable-console-intercept
@@ -64,11 +65,7 @@ describe.skipIf(!process.env.PRODUCTIVE_API_TOKEN)('get_utilization (live sandbo
     expect(config.PRODUCTIVE_USER_ID, 'PRODUCTIVE_USER_ID must be set').toBeTruthy();
 
     const started = Date.now();
-    // No absence services: the report knows nothing about that transition rule.
-    const result = await getUtilization(client, NOVEMBER, {
-      ...config,
-      PRODUCTIVE_ABSENCE_SERVICE_IDS: '',
-    });
+    const result = await getUtilization(client, NOVEMBER, config);
     const elapsed = Date.now() - started;
     console.error(`[utilization] ${result.rows.length} rows in ${elapsed} ms`);
     expect(elapsed).toBeLessThan(20_000);
@@ -101,34 +98,48 @@ describe.skipIf(!process.env.PRODUCTIVE_API_TOKEN)('get_utilization (live sandbo
     for (const id of expected.keys()) expect(reported.has(id), `person ${id} missing`).toBe(true);
   });
 
-  it('AC5: holidays_h equals the booked holiday time; net = gross - holidays - absence', async () => {
-    const holidayIds = parseIdList(config.PRODUCTIVE_HOLIDAY_EVENT_IDS);
-    expect(holidayIds.size, 'PRODUCTIVE_HOLIDAY_EVENT_IDS must be set').toBeGreaterThan(0);
-
+  it('AC5: absence_h equals the booked time off, holidays included; net = gross - absence', async () => {
     const result: UtilizationResult = await getUtilization(client, HALF_YEAR, config);
+    expect(result.meta.warnings.map((w) => w.code)).not.toContain('restricted_to_caller');
+
+    // Every time-off type, read at runtime -- remote work is presence, not absence.
+    const events = await raw<{
+      data: Array<{ id: string; attributes: { absence_type?: string } }>;
+    }>('events?page[size]=200');
+    const timeOff = events.data.filter((e) => e.attributes.absence_type === 'time_off');
+    expect(timeOff.length).toBeGreaterThan(0);
     const bookings = await raw<ProductiveResponse<ProductiveBooking>>(
-      `bookings?filter[after]=${HALF_YEAR.date_from}&filter[before]=${HALF_YEAR.date_to}&filter[event_id]=${[...holidayIds].join(',')}&include=person&page[size]=200`,
+      `bookings?filter[after]=${HALF_YEAR.date_from}&filter[before]=${HALF_YEAR.date_to}&filter[event_id]=${timeOff.map((e) => e.id).join(',')}&include=person&page[size]=200`,
     );
 
+    // Raw total_time is only the right figure for bookings wholly inside the
+    // window; a person with one that crosses an edge is pro-rated and skipped.
     const inside = new Map<string, number>();
+    const straddling = new Set<string>();
     for (const b of bookings.data) {
       const a = b.attributes;
-      if (a.approved !== true || a.canceled || a.rejected) continue;
-      if (a.started_on < HALF_YEAR.date_from || a.ended_on > HALF_YEAR.date_to) continue;
       const personId = b.relationships?.person?.data?.id;
-      if (!personId) continue;
+      if (!personId || a.approved !== true || a.canceled || a.rejected) continue;
+      if (a.started_on < HALF_YEAR.date_from || a.ended_on > HALF_YEAR.date_to) {
+        straddling.add(personId);
+        continue;
+      }
       inside.set(personId, (inside.get(personId) ?? 0) + (a.total_time ?? 0));
     }
-    expect(inside.size, 'the sandbox has no holiday bookings in the window').toBeGreaterThan(0);
+    expect(inside.size, 'the sandbox has no absences in the window').toBeGreaterThan(0);
 
+    let compared = 0;
     for (const row of result.rows) {
-      const want = (inside.get(row.person_id) ?? 0) / 60;
-      console.error(`[utilization] person ${row.person_id}: holidays ${row.holidays_h}/${want}`);
-      expect(Math.abs(row.holidays_h - want)).toBeLessThanOrEqual(0.01);
       if (row.capacity_gross_h !== null && row.capacity_net_h !== null) {
-        const net = row.capacity_gross_h - row.holidays_h - row.absence_h;
+        const net = row.capacity_gross_h - row.absence_h;
         expect(Math.abs(row.capacity_net_h - net)).toBeLessThanOrEqual(0.001);
       }
+      if (straddling.has(row.person_id)) continue;
+      const want = (inside.get(row.person_id) ?? 0) / 60;
+      console.error(`[utilization] person ${row.person_id}: absence ${row.absence_h}/${want}`);
+      expect(Math.abs(row.absence_h - want)).toBeLessThanOrEqual(0.01);
+      compared += 1;
     }
+    expect(compared).toBeGreaterThan(0);
   });
 });

@@ -52,3 +52,34 @@ describe('ProductiveAPIClient.listEmployees', () => {
     expect(url.searchParams.get('filter[id]')).toBe('890553,906525');
   });
 });
+
+describe('ProductiveAPIClient.personHasPermissions', () => {
+  it('asks /people for the one id with every slug in one filter[permissions]', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse());
+    await makeClient(fetchMock).personHasPermissions('890553', [
+      'time_entries_view_all',
+      'time_off_bookings_view_all',
+    ]);
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.pathname).toBe('/api/v2/people');
+    expect(url.searchParams.get('filter[id]')).toBe('890553');
+    expect(url.searchParams.get('filter[permissions]')).toBe(
+      'time_entries_view_all,time_off_bookings_view_all',
+    );
+  });
+
+  it('is true only when that very person comes back', async () => {
+    const hit = new Response(JSON.stringify({ data: [{ id: '890553', type: 'people' }] }), {
+      status: 200,
+    });
+    expect(
+      await makeClient(vi.fn().mockResolvedValue(hit)).personHasPermissions('890553', ['x']),
+    ).toBe(true);
+    expect(
+      await makeClient(vi.fn().mockResolvedValue(okResponse())).personHasPermissions('890553', [
+        'x',
+      ]),
+    ).toBe(false);
+  });
+});

@@ -111,9 +111,6 @@ The permission IDs correspond to: `openid`, `profile`, `email`, `User.Read` (del
 npx wrangler secret put PRODUCTIVE_ORG_ID         # your org ID with slug (e.g. 12345-company-name)
 npx wrangler secret put PRODUCTIVE_API_BASE_URL   # https://api.productive.io/api/v2/ (or sandbox URL)
 npx wrangler secret put PRODUCTIVE_TOOLSETS       # optional, comma-separated toolset names (default: all tools)
-npx wrangler secret put PRODUCTIVE_TEAM_VIEW_ROLE_IDS   # optional, get_utilization: role ids that see the whole team
-npx wrangler secret put PRODUCTIVE_HOLIDAY_EVENT_IDS    # optional, get_utilization: absence types that are public holidays
-npx wrangler secret put PRODUCTIVE_ABSENCE_SERVICE_IDS  # optional, get_utilization: services absences are still booked on
 npx wrangler secret put ENTRA_CLIENT_ID           # app (client) ID from step 3
 npx wrangler secret put ENTRA_CLIENT_SECRET       # client secret from step 3
 npx wrangler secret put ENTRA_TENANT_ID           # your Entra directory (tenant) ID
@@ -334,10 +331,8 @@ npx -y @monadsag/productive-mcp@latest
 | `PRODUCTIVE_USER_ID`   | no       | Person ID behind "me"; resolved from the token if unset |
 | `PRODUCTIVE_TOOLSETS`  | no       | Comma-separated toolsets to enable (default: all)       |
 
-`get_utilization` reads four more optional settings, described in
-[docs/utilization-spec.md](docs/utilization-spec.md#configuration):
-`PRODUCTIVE_TEAM_VIEW_ROLE_IDS`, `PRODUCTIVE_HOLIDAY_EVENT_IDS`,
-`PRODUCTIVE_ABSENCE_SERVICE_IDS` and `PRODUCTIVE_TIMEZONE`.
+`get_utilization` needs no configuration; `PRODUCTIVE_TIMEZONE` (default `Europe/Zurich`)
+optionally sets the time zone that decides "today".
 
 The server speaks MCP on stdout and logs to stderr only. Note that the unscoped
 `productive-mcp` on npm is the upstream original by berwickgeek, not this fork.

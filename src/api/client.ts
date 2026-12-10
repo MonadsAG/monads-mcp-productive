@@ -375,6 +375,27 @@ export class ProductiveAPIClient {
     );
   }
 
+  /**
+   * True when the person holds *every* listed permission, as Productive
+   * resolves it from their role.
+   *
+   * `filter[permissions]` is a real server-side filter (verified live: an
+   * unknown slug answers "Unsupported value", `time_entries_view_all` returns
+   * exactly the two admins) and a comma-separated list means all of them, not
+   * any (`time_entries_view_all,time_off_bookings_view_all` returned the
+   * intersection). Combined with `filter[id]` it answers for one person.
+   */
+  async personHasPermissions(personId: string, slugs: string[]): Promise<boolean> {
+    const queryParams = new URLSearchParams();
+    queryParams.append('filter[id]', personId);
+    queryParams.append('filter[permissions]', slugs.join(','));
+    queryParams.append('page[size]', '1');
+    const response = await this.makeRequest<ProductiveResponse<ProductivePerson>>(
+      `people?${queryParams.toString()}`,
+    );
+    return (response.data ?? []).some((person) => person.id === personId);
+  }
+
   async getPerson(personId: string): Promise<ProductiveSingleResponse<ProductivePerson>> {
     return this.makeRequest<ProductiveSingleResponse<ProductivePerson>>(`people/${personId}`);
   }

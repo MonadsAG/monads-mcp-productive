@@ -24,7 +24,7 @@ import { nextDay, type Period } from './utilization-periods.js';
 export const SCHEMA_VERSION = '1.0';
 
 /** Revision of the KPI definitions this code implements. */
-export const DEFINITION_VERSION = '0.2';
+export const DEFINITION_VERSION = '0.3';
 
 /** Below this, `completeness` of a finished period sets `incomplete_timesheet`. */
 export const COMPLETENESS_THRESHOLD = 0.95;
@@ -39,7 +39,6 @@ export type DataQualityFlag =
   | 'no_working_pattern'
   | 'implausible_working_pattern'
   | 'pending_absences'
-  | 'absence_booked_as_time'
   | 'incomplete_timesheet'
   | 'entry_or_exit_in_period';
 
@@ -53,12 +52,12 @@ export interface PersonFacts {
   slices: AvailabilitySlice[];
 }
 
-/** Organisation-specific classification, from the deployment's configuration. */
+/**
+ * What the arithmetic needs beyond the person's own data. Nothing here is
+ * configured: the remote-work types come from the absence types Productive
+ * sideloads with the bookings.
+ */
 export interface UtilizationSettings {
-  /** Absence types (events) that stand for public holidays. */
-  holidayEventIds: ReadonlySet<string>;
-  /** Services that absence time is still booked on, as time entries. */
-  absenceServiceIds: ReadonlySet<string>;
   /** Absence types that mean remote work -- never deducted from capacity. */
   remoteEventIds: ReadonlySet<string>;
   /** The current date in the organisation's time zone. */
@@ -80,7 +79,6 @@ export interface UtilizationRow {
   period_start: string;
   period_end: string;
   capacity_gross_h: number | null;
-  holidays_h: number;
   absence_h: number;
   capacity_net_h: number | null;
   booked_h: number;
@@ -123,7 +121,6 @@ export function effectiveSlices(
 }
 
 interface AbsenceTotals {
-  holidayMinutes: number;
   absenceMinutes: number;
   pending: boolean;
 }
@@ -134,7 +131,9 @@ function isWithdrawn(booking: ProductiveBooking): boolean {
 }
 
 /**
- * Approved time off in the period, split into public holidays and the rest.
+ * Approved time off in the period. Public holidays are part of it: at Monads a
+ * holiday is booked as an absence, and Productive marks no absence type as
+ * "holiday", so the two cannot be told apart without matching on names.
  *
  * Remote work is presence and is skipped. Absences still waiting for a
  * decision are not counted -- they may yet be rejected -- but they set the
@@ -146,7 +145,7 @@ export function absencesInPeriod(
   period: Period,
   settings: UtilizationSettings,
 ): AbsenceTotals {
-  const totals: AbsenceTotals = { holidayMinutes: 0, absenceMinutes: 0, pending: false };
+  const totals: AbsenceTotals = { absenceMinutes: 0, pending: false };
   for (const booking of bookings) {
     if (classifyBooking(booking, settings.remoteEventIds) !== 'time_off') continue;
     if (isWithdrawn(booking)) continue;
@@ -157,10 +156,7 @@ export function absencesInPeriod(
       totals.pending = true;
       continue;
     }
-
-    const eventId = booking.relationships?.event?.data?.id;
-    if (eventId && settings.holidayEventIds.has(eventId)) totals.holidayMinutes += minutes;
-    else totals.absenceMinutes += minutes;
+    totals.absenceMinutes += minutes;
   }
   return totals;
 }
@@ -168,8 +164,6 @@ export function absencesInPeriod(
 interface TimeTotals {
   bookedMinutes: number;
   billableMinutes: number;
-  /** Time on absence services, moved over to absence. */
-  absenceMinutes: number;
   /** Booked minutes on days before `today`, for the forecast. */
   bookedBeforeTodayMinutes: number;
 }
@@ -179,34 +173,22 @@ interface TimeTotals {
  *
  * Billable time is the entry's own `billable_time`: Productive derives it from
  * the service's billing type and the budget, and its time reports sum the same
- * field, so this is what reconciles with them. Time on a configured absence
- * service is not work and moves over to absence (transition rule).
+ * field, so this is what reconciles with them.
  */
 export function timeInPeriod(
   entries: ProductiveTimeEntry[],
   period: Period,
-  settings: UtilizationSettings,
+  today: string,
 ): TimeTotals {
-  const totals: TimeTotals = {
-    bookedMinutes: 0,
-    billableMinutes: 0,
-    absenceMinutes: 0,
-    bookedBeforeTodayMinutes: 0,
-  };
+  const totals: TimeTotals = { bookedMinutes: 0, billableMinutes: 0, bookedBeforeTodayMinutes: 0 };
   for (const entry of entries) {
     const { date, time } = entry.attributes;
     if (date < period.start || date > period.end) continue;
     const minutes = typeof time === 'number' ? time : 0;
-
-    const serviceId = entry.relationships?.service?.data?.id;
-    if (serviceId && settings.absenceServiceIds.has(serviceId)) {
-      totals.absenceMinutes += minutes;
-      continue;
-    }
     totals.bookedMinutes += minutes;
     const billable = entry.attributes.billable_time;
     totals.billableMinutes += typeof billable === 'number' ? billable : 0;
-    if (date < settings.today) totals.bookedBeforeTodayMinutes += minutes;
+    if (date < today) totals.bookedBeforeTodayMinutes += minutes;
   }
   return totals;
 }
@@ -273,7 +255,6 @@ interface FlagInputs {
   gross: number | null;
   completeness: number | null;
   pendingAbsences: boolean;
-  absenceAsTime: boolean;
   today: string;
 }
 
@@ -285,7 +266,6 @@ export function flagsFor(input: FlagInputs): DataQualityFlag[] {
     flags.push('implausible_working_pattern');
   }
   if (input.pendingAbsences) flags.push('pending_absences');
-  if (input.absenceAsTime) flags.push('absence_booked_as_time');
   // Only a finished period can be judged: half way through a month every
   // timesheet is "incomplete", and the flag would mean nothing.
   const finished = input.period.end < input.today;
@@ -323,10 +303,9 @@ function forecastFor(
 /**
  * One report row: the KPIs of one person in one period.
  *
- * capacity_net = gross - holidays - absence, where both deductions are booked
- * absences: a public holiday reduces capacity only when it is booked as one,
- * not by the calendar alone. completeness counts holidays as covered time,
- * otherwise every December would read as an incomplete timesheet.
+ * capacity_net = gross - absence, where absence includes booked public
+ * holidays: a holiday reduces capacity only when it is booked as one, not by
+ * the calendar alone.
  */
 export function computeRow(
   person: PersonFacts,
@@ -336,12 +315,11 @@ export function computeRow(
 ): UtilizationRow {
   const gross = contractedMinutes(person.slices, period.start, period.end);
   const absences = absencesInPeriod(activity.bookings, person.slices, period, settings);
-  const time = timeInPeriod(activity.entries, period, settings);
+  const time = timeInPeriod(activity.entries, period, settings.today);
 
-  const absenceMinutes = absences.absenceMinutes + time.absenceMinutes;
-  const net = gross === null ? null : gross - absences.holidayMinutes - absenceMinutes;
-  const covered = time.bookedMinutes + absences.holidayMinutes + absenceMinutes;
-  const completeness = ratio(covered, gross);
+  const absenceMinutes = absences.absenceMinutes;
+  const net = gross === null ? null : gross - absenceMinutes;
+  const completeness = ratio(time.bookedMinutes + absenceMinutes, gross);
 
   return {
     person_id: person.id,
@@ -351,7 +329,6 @@ export function computeRow(
     period_start: period.start,
     period_end: period.end,
     capacity_gross_h: gross === null ? null : toHours(gross),
-    holidays_h: toHours(absences.holidayMinutes),
     absence_h: toHours(absenceMinutes),
     capacity_net_h: net === null ? null : toHours(net),
     booked_h: toHours(time.bookedMinutes),
@@ -367,7 +344,6 @@ export function computeRow(
       gross,
       completeness,
       pendingAbsences: absences.pending,
-      absenceAsTime: time.absenceMinutes > 0,
       today: settings.today,
     }),
   };

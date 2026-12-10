@@ -20,17 +20,11 @@ const DATA_QUALITY_FLAGS = [
   'no_working_pattern',
   'implausible_working_pattern',
   'pending_absences',
-  'absence_booked_as_time',
   'incomplete_timesheet',
   'entry_or_exit_in_period',
 ] as const;
 
-const WARNING_CODES = [
-  'truncated',
-  'count_mismatch',
-  'holiday_types_not_configured',
-  'restricted_to_caller',
-] as const;
+const WARNING_CODES = ['truncated', 'count_mismatch', 'restricted_to_caller'] as const;
 
 const rowSchema = {
   type: 'object',
@@ -43,7 +37,6 @@ const rowSchema = {
     'period_start',
     'period_end',
     'capacity_gross_h',
-    'holidays_h',
     'absence_h',
     'capacity_net_h',
     'booked_h',
@@ -67,13 +60,12 @@ const rowSchema = {
       ...nullableHours,
       description: 'Working pattern x days; null without a pattern',
     },
-    holidays_h: { ...hours, description: 'Approved absences of a public-holiday type' },
     absence_h: {
       ...hours,
-      description: 'Other approved time off, plus time on absence services',
+      description: 'Approved time off, booked public holidays included; remote work excluded',
     },
-    capacity_net_h: { ...nullableHours, description: 'gross - holidays - absence' },
-    booked_h: { ...hours, description: 'Tracked time, without absence services' },
+    capacity_net_h: { ...nullableHours, description: 'gross - absence' },
+    booked_h: { ...hours, description: 'Sum of time of the time entries' },
     billable_h: { ...hours, description: 'Sum of billable_time of those entries' },
     nonbillable_h: {
       ...hours,
