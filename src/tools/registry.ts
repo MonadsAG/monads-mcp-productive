@@ -269,6 +269,9 @@ import {
 } from './entitlement-definitions.js';
 import { getCapacityOverviewTool, getCapacityOverviewDefinition } from './capacity.js';
 import { getUtilizationTool, getUtilizationDefinition } from './utilization.js';
+import { getReceivablesTool, getReceivablesDefinition } from './receivables.js';
+import { getBudgetStatusTool, getBudgetStatusDefinition } from './budget-status.js';
+import { getUnbilledTimeTool, getUnbilledTimeDefinition } from './unbilled-time.js';
 
 /** All tool definitions for ListTools, optionally filtered to an enabled toolset. */
 export function getToolDefinitions(enabledToolNames?: Set<string> | null) {
@@ -391,6 +394,9 @@ export function getToolDefinitions(enabledToolNames?: Set<string> | null) {
     createEntitlementDefinition,
     getCapacityOverviewDefinition,
     getUtilizationDefinition,
+    getReceivablesDefinition,
+    getBudgetStatusDefinition,
+    getUnbilledTimeDefinition,
   ] satisfies ReadonlyArray<{ name: string; annotations: ToolAnnotations }>;
 
   if (!enabledToolNames) return all;
@@ -645,6 +651,12 @@ export async function handleToolCall(
       return await getCapacityOverviewTool(apiClient, args, config);
     case 'get_utilization':
       return await getUtilizationTool(apiClient, args, config);
+    case 'get_receivables':
+      return await getReceivablesTool(apiClient, args, config);
+    case 'get_budget_status':
+      return await getBudgetStatusTool(apiClient, args, config);
+    case 'get_unbilled_time':
+      return await getUnbilledTimeTool(apiClient, args, config);
     default:
       throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
   }

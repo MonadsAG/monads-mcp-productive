@@ -246,6 +246,17 @@ Productive's UI calls this resource a "folder"; the API models it as a "board" (
 | `generate_line_items` / `finalize_invoice` / `mark_invoice_paid`                         | Invoice workflow         |
 | `get_invoice_pdf_url` / `get_timesheet_report_url`                                       | Document URLs            |
 
+### Finance KPIs (structured JSON)
+
+| Tool                | Description                                                                 |
+| ------------------- | --------------------------------------------------------------------------- |
+| `get_receivables`   | Open items with due date, aging buckets and days to payment (DSO)           |
+| `get_budget_status` | Budget consumption, burn ratio, forecast exhaustion, invoiced and unbilled  |
+| `get_unbilled_time` | Unbilled billable time (WIP) per budget, service or person, drafts separate |
+
+Same contract as `get_utilization`: `meta` + flat `rows`, `outputSchema`, unrounded decimals, names
+next to every id. Definitions: [docs/finance-tools-spec.md](docs/finance-tools-spec.md).
+
 ### Activity & Workflow
 
 | Tool                     | Description                  |
@@ -331,7 +342,7 @@ npx -y @monadsag/productive-mcp@latest
 | `PRODUCTIVE_USER_ID`   | no       | Person ID behind "me"; resolved from the token if unset |
 | `PRODUCTIVE_TOOLSETS`  | no       | Comma-separated toolsets to enable (default: all)       |
 
-`get_utilization` needs no configuration; `PRODUCTIVE_TIMEZONE` (default `Europe/Zurich`)
+`get_utilization` and the finance tools need no configuration; `PRODUCTIVE_TIMEZONE` (default `Europe/Zurich`)
 optionally sets the time zone that decides "today".
 
 The server speaks MCP on stdout and logs to stderr only. Note that the unscoped

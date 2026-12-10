@@ -1216,6 +1216,133 @@ export class ProductiveAPIClient {
     return this.makeRequest<ProductiveResponse<ProductiveDeal>>(`deals?${queryParams.toString()}`);
   }
 
+  /**
+   * Finalized invoices for the receivables sweep, with company, subsidiary and
+   * the budgets they bill sideloaded (`invoice_attributions.budget`, verified
+   * live). `filter[invoice_state]=2` is finalized (live: 2 = 109 invoices,
+   * 1 = the one draft created for the probe). `sort=invoiced_on` is accepted,
+   * `id` is not (400), so the sweep relies on dedupe plus the count check.
+   */
+  async listFinalizedInvoices(params: {
+    company_id?: string;
+    subsidiary_id?: string;
+    invoiced_before?: string;
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductiveInvoice>> {
+    const q = new URLSearchParams();
+    q.append('include', 'company,subsidiary,invoice_attributions.budget');
+    q.append('filter[invoice_state]', '2');
+    if (params.company_id) q.append('filter[company_id]', params.company_id);
+    if (params.subsidiary_id) q.append('filter[subsidiary_id]', params.subsidiary_id);
+    if (params.invoiced_before) q.append('filter[invoiced_on][lt_eq]', params.invoiced_before);
+    if (params.limit) q.append('page[size]', params.limit.toString());
+    if (params.page) q.append('page[number]', params.page.toString());
+    q.append('sort', 'invoiced_on');
+    return this.makeRequest<ProductiveResponse<ProductiveInvoice>>(`invoices?${q.toString()}`);
+  }
+
+  /**
+   * Payment objects (receipts and write-offs alike), each with its invoice
+   * linked. `filter[invoice_id]` takes a comma-separated list; `sort=paid_on`
+   * is accepted, `id` is not.
+   */
+  async listPayments(params: {
+    company_id?: string;
+    invoice_id?: string;
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductiveIncludedResource>> {
+    const q = new URLSearchParams();
+    if (params.company_id) q.append('filter[company_id]', params.company_id);
+    if (params.invoice_id) q.append('filter[invoice_id]', params.invoice_id);
+    if (params.limit) q.append('page[size]', params.limit.toString());
+    if (params.page) q.append('page[number]', params.page.toString());
+    q.append('sort', 'paid_on');
+    return this.makeRequest<ProductiveResponse<ProductiveIncludedResource>>(
+      `payments?${q.toString()}`,
+    );
+  }
+
+  /**
+   * Budgets (deals with `filter[type]=2`) across all companies, with company,
+   * project, responsible person and subsidiary sideloaded. `filter[budget_status]`
+   * is 1 open / 2 closed (live: 14 + 18 = 32). `filter[subsidiary_id]` and
+   * `filter[responsible_id]` were verified live as well.
+   */
+  async listBudgetsForStatus(params: {
+    budget_status?: number;
+    company_id?: string;
+    subsidiary_id?: string;
+    responsible_id?: string;
+    ids?: string[];
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductiveDeal>> {
+    const q = new URLSearchParams();
+    q.append('include', 'company,project,responsible,subsidiary');
+    q.append('filter[type]', '2');
+    if (params.budget_status) q.append('filter[budget_status]', params.budget_status.toString());
+    if (params.company_id) q.append('filter[company_id]', params.company_id);
+    if (params.subsidiary_id) q.append('filter[subsidiary_id]', params.subsidiary_id);
+    if (params.responsible_id) q.append('filter[responsible_id]', params.responsible_id);
+    if (params.ids && params.ids.length > 0) q.append('filter[id]', params.ids.join(','));
+    if (params.limit) q.append('page[size]', params.limit.toString());
+    if (params.page) q.append('page[number]', params.page.toString());
+    q.append('sort', 'name');
+    return this.makeRequest<ProductiveResponse<ProductiveDeal>>(`deals?${q.toString()}`);
+  }
+
+  /**
+   * The services of the given budgets, with the budget sideloaded (`deal` is a
+   * stub without `include=deal`). Callers ask twice, once with
+   * `projectless_budgets`: per the spec the plain list leaves out services of
+   * budgets without a project.
+   */
+  async listServicesOfBudgets(params: {
+    budget_ids: string[];
+    projectless_budgets?: boolean;
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductiveService>> {
+    const q = new URLSearchParams();
+    q.append('include', 'deal');
+    q.append('filter[deal_id]', params.budget_ids.join(','));
+    if (params.projectless_budgets) q.append('filter[projectless_budgets]', 'true');
+    if (params.limit) q.append('page[size]', params.limit.toString());
+    if (params.page) q.append('page[number]', params.page.toString());
+    q.append('sort', 'name');
+    return this.makeRequest<ProductiveResponse<ProductiveService>>(`services?${q.toString()}`);
+  }
+
+  /**
+   * Time entries of the given budgets, with service and person sideloaded.
+   * `filter[invoicing_status]` (live: 1 = on no invoice, 2 = on a draft,
+   * 3 = on a finalized invoice) takes a comma-separated list. The date bounds
+   * are inclusive.
+   */
+  async listTimeEntriesOfBudgets(params: {
+    budget_ids?: string[];
+    after?: string;
+    before?: string;
+    invoicing_status?: string;
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductiveTimeEntry>> {
+    const q = new URLSearchParams();
+    q.append('include', 'service,person');
+    if (params.budget_ids) q.append('filter[budget_id]', params.budget_ids.join(','));
+    if (params.after) q.append('filter[after]', params.after);
+    if (params.before) q.append('filter[before]', params.before);
+    if (params.invoicing_status) q.append('filter[invoicing_status]', params.invoicing_status);
+    if (params.limit) q.append('page[size]', params.limit.toString());
+    if (params.page) q.append('page[number]', params.page.toString());
+    q.append('sort', 'date');
+    return this.makeRequest<ProductiveResponse<ProductiveTimeEntry>>(
+      `time_entries?${q.toString()}`,
+    );
+  }
+
   async createDeal(data: ProductiveDealCreate): Promise<ProductiveSingleResponse<ProductiveDeal>> {
     return this.makeRequest<ProductiveSingleResponse<ProductiveDeal>>('deals', {
       method: 'POST',

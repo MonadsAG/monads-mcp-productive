@@ -10,6 +10,7 @@ import {
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { resolveInvoiceDefaults } from './invoice-defaults.js';
 import { toMcpError } from '../utils/errors.js';
+import { invoiceListRow } from './invoice-list-json.js';
 
 // ---------------------------------------------------------------------------
 // Helper functions
@@ -75,6 +76,7 @@ const listInvoicesSchema = z.object({
   before: z.string().optional(),
   full_query: z.string().optional(),
   limit: z.coerce.number().min(1).max(200).default(30).optional(),
+  format: z.enum(['json', 'text']).default('json'),
 });
 
 /**
@@ -89,8 +91,13 @@ export async function listInvoicesTool(
   args: unknown,
 ): Promise<{ content: Array<{ type: string; text: string }> }> {
   try {
-    const params = listInvoicesSchema.parse(args || {});
+    const { format, ...params } = listInvoicesSchema.parse(args || {});
     const response = await client.listInvoices(params);
+
+    if (format === 'json') {
+      const rows = (response?.data ?? []).map((inv) => invoiceListRow(inv, response.included));
+      return { content: [{ type: 'text', text: JSON.stringify({ rows }) }] };
+    }
 
     if (!response?.data?.length) {
       return { content: [{ type: 'text', text: 'No invoices found.' }] };
@@ -123,7 +130,7 @@ export async function listInvoicesTool(
 export const listInvoicesDefinition = {
   name: 'list_invoices',
   description:
-    'List invoices with optional filters. Returns number, company, date, amount, state, and payment status. Use list_companies to get company_id, list_company_budgets to get deal_id.',
+    'List invoices with optional filters. Returns JSON rows ({"rows": [...]}) with number, company, invoice date, due date, payment date, net/tax/gross/paid/open amounts as decimal numbers, state and payment status; format "text" gives the former one-line-per-invoice text. For open items with aging and DSO use get_receivables. Use list_companies to get company_id, list_company_budgets to get deal_id.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -151,6 +158,12 @@ export const listInvoicesDefinition = {
         description: 'Filter invoices before this date (YYYY-MM-DD)',
       },
       full_query: { type: 'string', description: 'Full-text search query' },
+      format: {
+        type: 'string',
+        enum: ['json', 'text'],
+        default: 'json',
+        description: 'json (default) or the former text list',
+      },
       limit: {
         type: 'number',
         description: 'Max results (1-200, default 30)',
