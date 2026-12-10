@@ -116,6 +116,7 @@ Sections group a budget's services, e.g. by project phase (`src/tools/budget-sec
 | `docs`                | folders (boards) + pages, incl. `list_page_children` (page hierarchy)                                                                                            |
 | `todos`               | todos                                                                                                                                                            |
 | `resource_management` | absences (types, create, list), project capacity bookings (create/update/delete/list), capacity overview, time-off allowances (entitlements: list/update/create) |
+| `analytics`           | `get_utilization` (utilization KPIs as structured JSON)                                                                                                          |
 
 ## Resource Management (Absences & Capacity)
 
@@ -218,6 +219,32 @@ is unit-testable without mocks.
 
 Full specification: `docs/resource-management-spec.md`; evidence and rejected
 assumptions: `docs/resource-management-journal.md`.
+
+## Utilization KPIs (`get_utilization`)
+
+Read-only, returns `structuredContent` validated by its `outputSchema` (the first tool here that
+does; `ToolResult.structuredContent` is optional for all others). Pure arithmetic in
+`src/api/utilization.ts`, Productive reads in `src/tools/utilization-data.ts`, contract in
+`src/tools/utilization-schema.ts`. Full definitions and deviations from the hub's KPI doc:
+`docs/utilization-spec.md` -- the code is binding, `meta.definition_version` names the revision.
+
+- **No configuration**: everything is read from Productive at runtime. Only `PRODUCTIVE_TIMEZONE`
+  (default Europe/Zurich) exists, and it has a default.
+- **Public holidays are booked absences** and count in `absence_h`. Productive marks no absence
+  type as "holiday" (the event has no such attribute, the bookings are entered by hand, the
+  holiday calendar is empty in the sandbox), so a separate holiday figure would need name matching.
+- **Employees = `hrm_type_id` 1** (`listEmployees`, server-side). Contacts are 2, placeholders
+  carry none -- verified live. No status filter: people who left in the window keep their hours.
+- **Team view comes from Productive permissions**: `personHasPermissions` asks `/people` with
+  `filter[id]` + `filter[permissions]=time_entries_view_all,time_off_bookings_view_all` (plus
+  `service_bookings_view_all` for the forecast). The filter is real (an unknown slug is rejected)
+  and a comma list means _all_ of them. Without them the caller gets their own row only: a regular
+  token still lists colleagues as people but none of their time, which would read as 0 %.
+- **`billable_time` reconciles with Productive's own report** (`reports/time_entry_reports`,
+  `group=person`) to the minute -- the integration test uses that report as its oracle.
+- **Node's `fetch` ignores `HTTPS_PROXY`**: in a cloud session the integration tests need
+  `NODE_USE_ENV_PROXY=1` (Node >= 22.21), otherwise the proxy-injected sandbox token never arrives
+  and every call answers 401.
 
 ## Adding New Tools
 
@@ -383,6 +410,7 @@ All secrets are set via `wrangler secret put` (production) or `.dev.vars` (local
 | `PRODUCTIVE_API_BASE_URL` | API base URL (default: production)                                               |
 | `PRODUCTIVE_USER_ID`      | stdio only, optional: person ID behind "me" -- resolved from the token if unset  |
 | `PRODUCTIVE_TOOLSETS`     | Optional, comma-separated toolset names to enable (default: all — see Toolsets)  |
+| `PRODUCTIVE_TIMEZONE`     | Optional, `get_utilization`: "today" and `generated_at` (default Europe/Zurich)  |
 | `ENTRA_CLIENT_ID`         | Entra App Registration client ID                                                 |
 | `ENTRA_CLIENT_SECRET`     | Entra App Registration client secret                                             |
 | `ENTRA_TENANT_ID`         | Entra directory (tenant) ID                                                      |

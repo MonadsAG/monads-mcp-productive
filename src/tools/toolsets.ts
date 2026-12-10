@@ -127,6 +127,7 @@ export const TOOLSETS: Record<string, string[]> = {
     'update_entitlement',
     'create_entitlement',
   ],
+  analytics: ['get_utilization'],
 };
 
 /**

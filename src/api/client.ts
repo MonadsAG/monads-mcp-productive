@@ -347,6 +347,55 @@ export class ProductiveAPIClient {
     return this.makeRequest<ProductiveResponse<ProductivePerson>>(path);
   }
 
+  /**
+   * List employees -- people with HR type 1 -- with their subsidiary sideloaded.
+   *
+   * `hrm_type_id` is the explicit marker that separates employees (1) from
+   * contacts (2); placeholders carry none (all verified live against the
+   * sandbox, where a filter of 1 returns exactly the 8 employees). No status
+   * filter on purpose: somebody who left during the report window still has
+   * hours in it. `ids` narrows to a comma-separated list via `filter[id]`.
+   */
+  async listEmployees(params: {
+    ids?: string[];
+    limit?: number;
+    page?: number;
+  }): Promise<ProductiveResponse<ProductivePerson>> {
+    const queryParams = new URLSearchParams();
+    queryParams.append('filter[hrm_type_id]', '1');
+    queryParams.append('include', 'subsidiary');
+    if (params.ids && params.ids.length > 0) {
+      queryParams.append('filter[id]', params.ids.join(','));
+    }
+    if (params.limit) queryParams.append('page[size]', params.limit.toString());
+    if (params.page) queryParams.append('page[number]', params.page.toString());
+
+    return this.makeRequest<ProductiveResponse<ProductivePerson>>(
+      `people?${queryParams.toString()}`,
+    );
+  }
+
+  /**
+   * True when the person holds *every* listed permission, as Productive
+   * resolves it from their role.
+   *
+   * `filter[permissions]` is a real server-side filter (verified live: an
+   * unknown slug answers "Unsupported value", `time_entries_view_all` returns
+   * exactly the two admins) and a comma-separated list means all of them, not
+   * any (`time_entries_view_all,time_off_bookings_view_all` returned the
+   * intersection). Combined with `filter[id]` it answers for one person.
+   */
+  async personHasPermissions(personId: string, slugs: string[]): Promise<boolean> {
+    const queryParams = new URLSearchParams();
+    queryParams.append('filter[id]', personId);
+    queryParams.append('filter[permissions]', slugs.join(','));
+    queryParams.append('page[size]', '1');
+    const response = await this.makeRequest<ProductiveResponse<ProductivePerson>>(
+      `people?${queryParams.toString()}`,
+    );
+    return (response.data ?? []).some((person) => person.id === personId);
+  }
+
   async getPerson(personId: string): Promise<ProductiveSingleResponse<ProductivePerson>> {
     return this.makeRequest<ProductiveSingleResponse<ProductivePerson>>(`people/${personId}`);
   }

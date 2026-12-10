@@ -331,6 +331,9 @@ npx -y @monadsag/productive-mcp@latest
 | `PRODUCTIVE_USER_ID`   | no       | Person ID behind "me"; resolved from the token if unset |
 | `PRODUCTIVE_TOOLSETS`  | no       | Comma-separated toolsets to enable (default: all)       |
 
+`get_utilization` needs no configuration; `PRODUCTIVE_TIMEZONE` (default `Europe/Zurich`)
+optionally sets the time zone that decides "today".
+
 The server speaks MCP on stdout and logs to stderr only. Note that the unscoped
 `productive-mcp` on npm is the upstream original by berwickgeek, not this fork.
 

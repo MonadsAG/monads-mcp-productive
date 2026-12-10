@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import { z } from 'zod';
+import { utilizationConfigShape } from './utilization-config.js';
 
 // Silence dotenv output to stdout (MCP requires clean stdout)
 const originalWrite = process.stdout.write;
@@ -17,6 +18,7 @@ const configSchema = z.object({
   PRODUCTIVE_USER_ID: z.string().optional(),
   PRODUCTIVE_API_BASE_URL: z.string().url().default('https://api.productive.io/api/v2/'),
   PRODUCTIVE_TOOLSETS: z.string().optional(),
+  ...utilizationConfigShape,
 });
 
 export type Config = z.infer<typeof configSchema>;

@@ -14,7 +14,11 @@ import {
 } from '../api/capacity.js';
 import { toMcpError } from '../utils/errors.js';
 
-export type ToolResult = { content: Array<{ type: string; text: string }> };
+export type ToolResult = {
+  content: Array<{ type: string; text: string }>;
+  /** Machine-readable result, for tools that declare an `outputSchema`. */
+  structuredContent?: Record<string, unknown>;
+};
 
 /** Some MCP clients send booleans as strings; accept both. */
 export const coerceBoolean = z.preprocess(

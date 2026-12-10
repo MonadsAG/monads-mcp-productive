@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { utilizationConfigShape, type UtilizationEnv } from './utilization-config.js';
 
 /** Default Productive API base (trailing slash required: client builds `${base}${path}`). */
 export const DEFAULT_PRODUCTIVE_API_BASE = 'https://api.productive.io/api/v2/';
@@ -7,7 +8,7 @@ export const DEFAULT_PRODUCTIVE_API_BASE = 'https://api.productive.io/api/v2/';
  * Cloudflare Worker environment bindings.
  * Values come from wrangler secrets and KV namespace bindings -- never hardcoded.
  */
-export interface WorkerEnv {
+export interface WorkerEnv extends UtilizationEnv {
   /**
    * Legacy shared admin token. After the BYOT cutover it is no longer used on the
    * tool path -- each request authenticates with the calling user's own PAT loaded
@@ -42,6 +43,7 @@ const workerConfigSchema = z.object({
     .default(DEFAULT_PRODUCTIVE_API_BASE)
     .transform((u) => u.replace(/\/?$/, '/')),
   PRODUCTIVE_TOOLSETS: z.string().optional(),
+  ...utilizationConfigShape,
 });
 
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
@@ -65,6 +67,7 @@ export function getWorkerConfig(
     PRODUCTIVE_USER_ID: userId,
     PRODUCTIVE_API_BASE_URL: env.PRODUCTIVE_API_BASE_URL,
     PRODUCTIVE_TOOLSETS: env.PRODUCTIVE_TOOLSETS,
+    PRODUCTIVE_TIMEZONE: env.PRODUCTIVE_TIMEZONE,
   });
 
   if (!result.success) {
