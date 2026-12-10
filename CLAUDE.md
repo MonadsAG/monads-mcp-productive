@@ -116,7 +116,7 @@ Sections group a budget's services, e.g. by project phase (`src/tools/budget-sec
 | `docs`                | folders (boards) + pages, incl. `list_page_children` (page hierarchy)                                                                                            |
 | `todos`               | todos                                                                                                                                                            |
 | `resource_management` | absences (types, create, list), project capacity bookings (create/update/delete/list), capacity overview, time-off allowances (entitlements: list/update/create) |
-| `analytics`           | `get_utilization` (utilization KPIs as structured JSON)                                                                                                          |
+| `analytics`           | `get_utilization`, `get_receivables`, `get_budget_status`, `get_unbilled_time` (KPIs as structured JSON)                                                         |
 
 ## Resource Management (Absences & Capacity)
 
@@ -245,6 +245,20 @@ does; `ToolResult.structuredContent` is optional for all others). Pure arithmeti
 - **Node's `fetch` ignores `HTTPS_PROXY`**: in a cloud session the integration tests need
   `NODE_USE_ENV_PROXY=1` (Node >= 22.21), otherwise the proxy-injected sandbox token never arrives
   and every call answers 401.
+
+## Finance KPIs (`get_receivables`, `get_budget_status`, `get_unbilled_time`)
+
+Same contract as `get_utilization` (`meta` + flat `rows`, `outputSchema`, unrounded, a name next to
+every id, `data_quality_flags` instead of dropped rows, cursor paging up to 500 rows). Pure domain in
+`src/api/{finance-common,receivables,budget-status,unbilled}.ts`, reads in `src/tools/finance-data.ts`,
+contract in `src/tools/finance-schema.ts`. Definitions, live findings and the answers to the change
+request's open points: `docs/finance-tools-spec.md` -- the code is binding, bump the tool's
+`*_DEFINITION_VERSION` and the changelog there on every logic change.
+
+- **Rights**: budget tools narrow a caller without `budgets_view_all` to budgets they are
+  `responsible` for; receivables only warn without `invoices_view_all` (both slugs probed live).
+- **Consumption = Productive's running totals minus entries after `as_of`**, not a history sweep.
+- `list_invoices` answers JSON by default since this change; `format: "text"` gives the old list.
 
 ## Adding New Tools
 
@@ -376,6 +390,8 @@ credentials and fails the file instead of skipping it.
 - **An unknown filter's status is not something to branch on**: `docs/api-spec/guides/filtering.md` documents 400, and both statuses have been seen live for the same class of failure — an earlier run got **422**, a later probe against the sandbox got **400** whose body then said `"code": "unsupported_filter"` with `"status": "unprocessable_content"` (the JSON:API status contradicting the HTTP line). What stayed constant across every observation is the message, `Filter 'x' is not supported on this endpoint` — match on that, not on the status code.
 - **A documented filter can be accepted and still do nothing**: `filter[booking_type]` is in `x-filters` for `/bookings`, answers HTTP 200, and ignores every value — plain or in `[eq]` form, each one returns the unfiltered set (verified live). A 200 therefore proves only that the key passed the whitelist, never that it filtered: check a new filter against a count you did yourself, not against the absence of an error. Two more findings from the same probe: `filter[person_id]` and `filter[event_id]` accept comma-separated lists (`a,b` returns exactly the union), and `filter[event_id][not_eq]` matches only inside the bookings that _have_ an event, so negating every event id answers 0 rows rather than "all the project bookings". The probe is `tests/integration/bookings-filters.integration.test.ts`.
 - **A time entry knows nothing about its invoice**: `filter[invoice_id]` on `/time_entries` genuinely filters (live: 2582 rows unfiltered, 70 for one invoice, 0 for an id that does not exist, and comma-separated lists work), but the response carries **no `invoice_id` attribute** — only `invoice_attribution_id` and `invoiced`. So the filter is the only way to establish the link and a returned row cannot be re-checked against the invoice that was asked for. `filter[invoice_id][not_eq]` is **not** "uninvoiced" either: like `event_id[not_eq]` on bookings it matches only inside rows that already carry an attribution, so negating one invoice answers 2081 rather than 2582 − 70. Use `filter[invoiced]` (which partitions exactly: 2086 + 496 = 2582) or `filter[invoicing_status]` (live: 1 = not invoiced, 3 = invoiced, 2 unused).
+- **`invoicing_status` tells drafts from finalized invoices, `invoiced` does not**: on `/time_entries`, 1 = on no invoice, 2 = on a draft invoice, 3 = on a finalized invoice (measured live by creating and deleting a draft). `invoiced` is already `true` while an entry sits on a draft, so filtering `invoiced=false` silently drops the time on drafts from "unbilled".
+- **Productive's budget consumption counts approved time only**: a service's `billable_time` -- and the budget's `budget_used` built from it -- is the approved share of the entries' billable time (live 70110 of 73410 min); `worked_time` counts every entry. And only `unit_id` 1 makes `price` an hourly price: actuals services priced per piece (`unit_id` 2) exist live.
 - **`/time_entries` accepts only `date` as a sort key**: `id`, `created_at` and the compound `date,id` all answer 400. `date` is not unique, so there is no tiebreaker to make paging provably stable — `collectPages` in `src/api/invoice-time-entries.ts` therefore deduplicates by row id **and** compares the final count against `meta.total_count`, which is what turns a lost row into a visible warning instead of a quietly short total. Note that `npm run spec:impact` walks `filter[...]` keys only and would not catch a bad sort key at all.
 - **A line item's `quantity` is a decimal string, and only an hour unit makes it hours**: it arrives as `"191.25"`, not `191.25` — reading it as a number reported a perfectly reconcilable invoice as "not comparable" with every line item excluded, caught only by running against the live API. Unlike `amount`/`unit_price` it is **not** in cents. And `unit_id` decides what it counts: `1` is hours, `2` is pieces (live: invoice 1439185 mixes both), so summing quantities without checking the unit adds one piece to an hour total. An invoice can also bill hours that no time entry backs at all — the same invoice bills 31 h against zero entries, because line items can be written by hand.
 - **An event has to be archived before it can be deleted**: `DELETE /api/v2/events/{id}` answers `409 record_not_archived` while the absence type is still active. `PATCH /api/v2/events/{id}/archive` first, then the same DELETE returns 204. This bites integration tests hardest — a cleanup path that only deletes leaves its fixture behind in the org (it did), so archive-then-delete in `afterAll`.
