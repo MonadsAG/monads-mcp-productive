@@ -899,6 +899,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -911,6 +912,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -1039,7 +1041,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1068,7 +1071,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1151,6 +1153,7 @@ components:
         - non_finite_number
         - null_bytes_in_params
         - proposal_document_type_outside_subsidiary
+        - revenue_distribution_over_distributed
         - role_bill_rate_setting_disabled
       type: string
       title: Error Code
@@ -1217,7 +1220,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_deal:
       type: object
       title: Deal
@@ -1250,7 +1253,10 @@ components:
             amount_credited_normalized:
               $ref: '#/components/schemas/resource_deal/properties/amount_credited_normalized'
             billable_time:
-              $ref: '#/components/schemas/resource_deal/properties/billable_time'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/billable_time'
+                - type: 'null'
+                  title: 'Null'
             budget:
               $ref: '#/components/schemas/resource_deal/properties/budget'
             budget_total:
@@ -1271,7 +1277,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             budgeted_time:
-              $ref: '#/components/schemas/resource_deal/properties/budgeted_time'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/budgeted_time'
+                - type: 'null'
+                  title: 'Null'
             client_access:
               $ref: '#/components/schemas/resource_deal/properties/client_access'
             closed_at:
@@ -1293,7 +1302,10 @@ components:
             cost_normalized:
               $ref: '#/components/schemas/resource_deal/properties/cost_normalized'
             created_at:
-              $ref: '#/components/schemas/resource_deal/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             currency:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/currency'
@@ -1332,8 +1344,6 @@ components:
             deal_value:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/deal_value'
-                - type: string
-                  title: String
                 - type: 'null'
                   title: 'Null'
             deal_value_per_period:
@@ -1363,8 +1373,6 @@ components:
             discount:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/discount'
-                - type: string
-                  title: String
                 - type: 'null'
                   title: 'Null'
             draft_invoiced:
@@ -1528,14 +1536,19 @@ components:
               $ref: '#/components/schemas/resource_deal/properties/profit_default'
             profit_margin:
               anyOf:
-                - type: number
-                  title: Number
+                - $ref: '#/components/schemas/resource_deal/properties/profit_margin'
                 - type: string
                   title: String
             profit_margin_default:
-              $ref: '#/components/schemas/resource_deal/properties/profit_margin_default'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/profit_margin_default'
+                - type: string
+                  title: String
             profit_margin_normalized:
-              $ref: '#/components/schemas/resource_deal/properties/profit_margin_normalized'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/profit_margin_normalized'
+                - type: string
+                  title: String
             profit_normalized:
               $ref: '#/components/schemas/resource_deal/properties/profit_normalized'
             projected_revenue:
@@ -1594,7 +1607,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             rounding_method_id:
-              $ref: '#/components/schemas/resource_deal/properties/rounding_method_id'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/rounding_method_id'
+                - type: 'null'
+                  title: 'Null'
             sales_closed_at:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/sales_closed_at'
@@ -1653,14 +1669,20 @@ components:
                 - type: 'null'
                   title: 'Null'
             worked_time:
-              $ref: '#/components/schemas/resource_deal/properties/worked_time'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/worked_time'
+                - type: 'null'
+                  title: 'Null'
             applied_scenario_margin:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/applied_scenario_margin'
                 - type: 'null'
                   title: 'Null'
             updated_at:
-              $ref: '#/components/schemas/resource_deal/properties/updated_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/updated_at'
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -1829,6 +1851,7 @@ components:
           example:
             eq: value
         access_to_deal:
+          type: boolean
           title: Access To Deal
           description: Whether the current user has permission to view this deal's financial details.
           example:
@@ -1845,16 +1868,19 @@ components:
           example:
             gt: 0
         amount_credited:
+          type: integer
           title: Amount Credited
           description: Total credit notes issued against this deal (budget currency).
           example:
             gt: 0
         amount_credited_default:
+          type: integer
           title: Amount Credited Default
           description: Total credit notes issued against this deal (organization default currency).
           example:
             gt: 0
         amount_credited_normalized:
+          type: integer
           title: Amount Credited Normalized
           description: Total credit notes issued against this deal (normalized currency).
           example:
@@ -1902,16 +1928,19 @@ components:
           example:
             gt: 0
         budget_total:
+          type: integer
           title: Budget Total
           description: Total budget amount across all services (budget currency).
           example:
             gt: 0
         budget_total_default:
+          type: integer
           title: Budget Total Default
           description: Total budget amount across all services (organization default currency).
           example:
             gt: 0
         budget_total_normalized:
+          type: integer
           title: Budget Total Normalized
           description: Total budget amount across all services (normalized currency).
           example:
@@ -1923,16 +1952,19 @@ components:
           example:
             gt: 0
         budget_used:
+          type: integer
           title: Budget Used
           description: Amount of budget consumed so far (budget currency).
           example:
             gt: 0
         budget_used_default:
+          type: integer
           title: Budget Used Default
           description: Amount of budget consumed so far (organization default currency).
           example:
             gt: 0
         budget_used_normalized:
+          type: integer
           title: Budget Used Normalized
           description: Amount of budget consumed so far (normalized currency).
           example:
@@ -1990,6 +2022,7 @@ components:
           example:
             eq: value
         connection_status:
+          type: string
           title: Connection Status
           description: Integration connection status (for Productive Connect).
           example:
@@ -2022,16 +2055,19 @@ components:
           example:
             - 123
         cost:
+          type: integer
           title: Cost
           description: Total costs including labor and expenses (budget currency).
           example:
             eq: value
         cost_default:
+          type: integer
           title: Cost Default
           description: Total costs including labor and expenses (organization default currency).
           example:
             eq: value
         cost_normalized:
+          type: integer
           title: Cost Normalized
           description: Total costs including labor and expenses (normalized currency).
           example:
@@ -2071,11 +2107,17 @@ components:
           example:
             eq: value
         currency_default:
+          type:
+            - string
+            - 'null'
           title: Currency Default
           description: Organization default currency code.
           example:
             eq: value
         currency_normalized:
+          type:
+            - string
+            - 'null'
           title: Currency Normalized
           description: Normalized currency code.
           example:
@@ -2104,6 +2146,9 @@ components:
           example:
             gt: '2026-01-01'
         deal_number:
+          type:
+            - string
+            - 'null'
           title: Deal Number
           description: Unique number identifying the deal within the organization.
           example:
@@ -2154,7 +2199,7 @@ components:
           example:
             eq: value
         discount:
-          type: number
+          type: string
           title: Discount
           description: Default discount percentage applied to services on this deal.
           example:
@@ -2171,16 +2216,19 @@ components:
           example:
             - 123
         draft_invoiced:
+          type: integer
           title: Draft Invoiced
           description: Amount on draft (unsent) invoices (budget currency).
           example:
             eq: value
         draft_invoiced_default:
+          type: integer
           title: Draft Invoiced Default
           description: Amount on draft (unsent) invoices (organization default currency).
           example:
             eq: value
         draft_invoiced_normalized:
+          type: integer
           title: Draft Invoiced Normalized
           description: Amount on draft (unsent) invoices (normalized currency).
           example:
@@ -2235,6 +2283,7 @@ components:
           example:
             gt: 0
         expense:
+          type: integer
           title: Expense
           description: Total expense costs on this deal (budget currency).
           example:
@@ -2251,11 +2300,13 @@ components:
           example:
             eq: value
         expense_default:
+          type: integer
           title: Expense Default
           description: Total expense costs on this deal (organization default currency).
           example:
             eq: value
         expense_normalized:
+          type: integer
           title: Expense Normalized
           description: Total expense costs on this deal (normalized currency).
           example:
@@ -2278,11 +2329,17 @@ components:
           example:
             eq: value
         footer:
+          type:
+            - string
+            - 'null'
           title: Footer
           description: Deal document footer text.
           example:
             eq: value
         footer_interpolated:
+          type:
+            - string
+            - 'null'
           title: Footer Interpolated
           description: Deal footer with template variables resolved.
           example:
@@ -2383,16 +2440,19 @@ components:
           example:
             eq: value
         invoiced:
+          type: integer
           title: Invoiced
           description: Total amount already invoiced (budget currency).
           example:
             eq: value
         invoiced_default:
+          type: integer
           title: Invoiced Default
           description: Total amount already invoiced (organization default currency).
           example:
             eq: value
         invoiced_normalized:
+          type: integer
           title: Invoiced Normalized
           description: Total amount already invoiced (normalized currency).
           example:
@@ -2483,11 +2543,13 @@ components:
           example:
             eq: value
         manually_invoiced_default:
+          type: integer
           title: Manually Invoiced Default
           description: Amount marked as manually invoiced outside Productive (organization default currency).
           example:
             eq: value
         manually_invoiced_normalized:
+          type: integer
           title: Manually Invoiced Normalized
           description: Amount marked as manually invoiced outside Productive (normalized currency).
           example:
@@ -2529,6 +2591,9 @@ components:
           example:
             eq: value
         note_interpolated:
+          type:
+            - string
+            - 'null'
           title: Note Interpolated
           description: Deal note with template variables resolved.
           example:
@@ -2556,16 +2621,19 @@ components:
           example:
             - 123
         pending_invoicing:
+          type: integer
           title: Pending Invoicing
           description: Amount ready to invoice but not yet invoiced (budget currency).
           example:
             eq: value
         pending_invoicing_default:
+          type: integer
           title: Pending Invoicing Default
           description: Amount ready to invoice but not yet invoiced (organization default currency).
           example:
             eq: value
         pending_invoicing_normalized:
+          type: integer
           title: Pending Invoicing Normalized
           description: Amount ready to invoice but not yet invoiced (normalized currency).
           example:
@@ -2606,17 +2674,19 @@ components:
           example:
             eq: value
         probability:
-          type: number
+          type: integer
           title: Probability
           description: Likelihood of winning (0-100%). 100% for won deals, 0% for lost deals.
           example:
             eq: value
         profit:
+          type: integer
           title: Profit
           description: Revenue minus costs (budget currency).
           example:
             eq: value
         profit_default:
+          type: integer
           title: Profit Default
           description: Revenue minus costs (organization default currency).
           example:
@@ -2628,16 +2698,19 @@ components:
           example:
             eq: value
         profit_margin_default:
+          type: number
           title: Profit Margin Default
           description: Profit margin in organization default currency.
           example:
             eq: value
         profit_margin_normalized:
+          type: number
           title: Profit Margin Normalized
           description: Profit margin in normalized currency.
           example:
             eq: value
         profit_normalized:
+          type: integer
           title: Profit Normalized
           description: Revenue minus costs (normalized currency).
           example:
@@ -2668,16 +2741,19 @@ components:
           example:
             eq: active
         projected_revenue:
+          type: integer
           title: Projected Revenue
           description: Expected revenue = budget total * probability (budget currency).
           example:
             eq: value
         projected_revenue_default:
+          type: integer
           title: Projected Revenue Default
           description: Expected revenue = budget total * probability (organization default currency).
           example:
             eq: value
         projected_revenue_normalized:
+          type: integer
           title: Projected Revenue Normalized
           description: Expected revenue = budget total * probability (normalized currency).
           example:
@@ -2694,11 +2770,17 @@ components:
           example:
             - 123
         proposal_footer:
+          type:
+            - string
+            - 'null'
           title: Proposal Footer
           description: Proposal document footer text.
           example:
             eq: value
         proposal_footer_interpolated:
+          type:
+            - string
+            - 'null'
           title: Proposal Footer Interpolated
           description: Proposal footer with template variables resolved.
           example:
@@ -2710,6 +2792,9 @@ components:
           example:
             eq: value
         proposal_note_interpolated:
+          type:
+            - string
+            - 'null'
           title: Proposal Note Interpolated
           description: Proposal note with template variables resolved.
           example:
@@ -2775,11 +2860,13 @@ components:
           example:
             eq: value
         revenue:
+          type: integer
           title: Revenue
           description: Total revenue from services (budget currency).
           example:
             eq: value
         revenue_default:
+          type: integer
           title: Revenue Default
           description: Total revenue from services (organization default currency).
           example:
@@ -2804,6 +2891,7 @@ components:
           example:
             eq: active
         revenue_normalized:
+          type: integer
           title: Revenue Normalized
           description: Total revenue from services (normalized currency).
           example:
@@ -2873,16 +2961,19 @@ components:
           example:
             eq: active
         services_revenue:
+          type: integer
           title: Services Revenue
           description: Revenue from services only, excluding adjustments (budget currency).
           example:
             eq: value
         services_revenue_default:
+          type: integer
           title: Services Revenue Default
           description: Revenue from services only, excluding adjustments (organization default currency).
           example:
             eq: value
         services_revenue_normalized:
+          type: integer
           title: Services Revenue Normalized
           description: Revenue from services only, excluding adjustments (normalized currency).
           example:
@@ -2954,6 +3045,9 @@ components:
           example:
             eq: value
         tag_list:
+          type: array
+          items:
+            type: string
           title: Tag List
           description: Tags applied to this deal.
           example:
@@ -2987,6 +3081,9 @@ components:
           example:
             gt: 0
         time_to_close:
+          type:
+            - number
+            - 'null'
           title: Time To Close
           description: Number of days between date opened and date closed.
           example:
@@ -3079,22 +3176,25 @@ components:
           example:
             eq: value
         deal_value:
-          type: number
+          type: string
           title: Deal Value
           description: The configured deal value in the deal's currency, in cents.
           example:
             eq: value
         deal_value_per_period:
+          type: integer
           title: Deal Value Per Period
           description: The deal value per retainer period in the deal's currency.
           example:
             eq: value
         deal_value_per_period_default:
+          type: integer
           title: Deal Value Per Period Default
           description: The deal value per retainer period in the organization's default currency.
           example:
             eq: value
         deal_value_per_period_normalized:
+          type: integer
           title: Deal Value Per Period Normalized
           description: The deal value per retainer period normalized to the deal's currency.
           example:
@@ -3109,16 +3209,19 @@ components:
           example:
             eq: value
         deal_value_total:
+          type: integer
           title: Deal Value Total
           description: The total deal value across all retainer periods in the deal's currency.
           example:
             eq: value
         deal_value_total_default:
+          type: integer
           title: Deal Value Total Default
           description: The total deal value across all retainer periods in the organization's default currency.
           example:
             eq: value
         deal_value_total_normalized:
+          type: integer
           title: Deal Value Total Normalized
           description: The total deal value across all retainer periods normalized to the deal's currency.
           example:
@@ -3231,9 +3334,36 @@ components:
           title: Export Error
           properties:
             detail:
-              type: string
+              type:
+                - string
+                - 'null'
             title:
-              type: string
+              type:
+                - string
+                - 'null'
+            affected_elements:
+              type: array
+              items:
+                anyOf:
+                  - type: string
+                  - type: object
+                    properties:
+                      name:
+                        type: string
+                      reason:
+                        type: string
+            code:
+              type:
+                - string
+                - 'null'
+            help_url:
+              type:
+                - string
+                - 'null'
+            request_id:
+              type:
+                - string
+                - number
         export_id:
           type: string
           title: Export
@@ -3333,7 +3463,7 @@ components:
         subscribers:
           $ref: '#/components/schemas/_collection_linkage'
         subsidiary:
-          $ref: '#/components/schemas/_single_linkage'
+          $ref: '#/components/schemas/_single_linkage_nullable'
         tax_rate:
           $ref: '#/components/schemas/_single_linkage_nullable'
     _single_linkage:

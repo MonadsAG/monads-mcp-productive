@@ -571,85 +571,7 @@ components:
               data:
                 type: array
                 items:
-                  type: object
-                  description: A subsidiary resource object.
-                  properties:
-                    attributes:
-                      type: object
-                      description: Subsidiary attributes.
-                      properties:
-                        archived_at:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/archived_at'
-                            - type: 'null'
-                          description: Timestamp when this subsidiary was archived.
-                        export_integration_type_id:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/export_integration_type_id'
-                            - type: 'null'
-                          description: The export integration type for this subsidiary (e.g. accounting software).
-                        facility_costs:
-                          $ref: '#/components/schemas/resource_subsidiary/properties/facility_costs'
-                        facility_costs_breakdown:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/facility_costs_breakdown'
-                            - type: 'null'
-                          description: Breakdown of facility costs by component.
-                        facility_costs_default:
-                          $ref: '#/components/schemas/resource_subsidiary/properties/facility_costs_default'
-                        facility_costs_normalized:
-                          $ref: '#/components/schemas/resource_subsidiary/properties/facility_costs_normalized'
-                        invoice_logo_url:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/invoice_logo_url'
-                            - type: 'null'
-                          description: URL of the logo used on invoices issued by this subsidiary.
-                        invoice_number_format:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/invoice_number_format'
-                            - type: 'null'
-                          description: The format template for invoice numbers (e.g. INV-{year}-{number}).
-                        invoice_number_scope:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/invoice_number_scope'
-                            - type: 'null'
-                          description: The scope for invoice number sequencing (per subsidiary or organization-wide).
-                        name:
-                          $ref: '#/components/schemas/resource_subsidiary/properties/name'
-                        show_delivery_date:
-                          $ref: '#/components/schemas/resource_subsidiary/properties/show_delivery_date'
-                        avatar_url:
-                          anyOf:
-                            - $ref: '#/components/schemas/resource_subsidiary/properties/avatar_url'
-                            - type: 'null'
-                      example:
-                        eq: value
-                    relationships:
-                      type: object
-                      description: Subsidiary relationships.
-                      properties:
-                        bill_from:
-                          $ref: '#/components/schemas/_single_relationship'
-                        custom_domain:
-                          $ref: '#/components/schemas/_single_relationship'
-                        default_bank_account:
-                          $ref: '#/components/schemas/_single_relationship'
-                        default_document_type:
-                          $ref: '#/components/schemas/_single_relationship'
-                        default_tax_rate:
-                          $ref: '#/components/schemas/_single_relationship'
-                        einvoice_configuration:
-                          $ref: '#/components/schemas/_single_relationship'
-                        einvoice_identity:
-                          $ref: '#/components/schemas/_single_relationship'
-                        integration:
-                          $ref: '#/components/schemas/_single_relationship'
-                        organization:
-                          $ref: '#/components/schemas/_single_relationship'
-                      example:
-                        eq: value
-                  example:
-                    eq: value
+                  $ref: '#/components/schemas/_response_object_subsidiary'
                 description: Array of subsidiary resource objects.
                 example:
                   eq: value
@@ -662,6 +584,8 @@ components:
                   eq: value
               meta:
                 $ref: '#/components/schemas/_meta'
+              links:
+                $ref: '#/components/schemas/_links'
             required:
               - data
             example:
@@ -885,7 +809,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -914,7 +839,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1019,7 +943,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_subsidiary:
       type: object
       title: Subsidiary
@@ -1101,6 +1025,8 @@ components:
               $ref: '#/components/schemas/_single_relationship'
             organization:
               $ref: '#/components/schemas/_single_relationship'
+            einvoice_configurations:
+              $ref: '#/components/schemas/_collection_relationship'
         type:
           enum:
             - subsidiaries
@@ -1108,15 +1034,15 @@ components:
       required:
         - id
         - type
-    _single_relationship:
+    _collection_relationship:
       anyOf:
-        - $ref: '#/components/schemas/_single_linkage_nullable'
+        - $ref: '#/components/schemas/_collection_linkage'
         - $ref: '#/components/schemas/_not_included'
-      description: A JSON:API single relationship — links to one related resource or `null`.
+      description: A JSON:API collection relationship — links to zero or more related resources.
       example:
         data:
-          type: tasks
-          id: '42'
+          - type: tasks
+            id: '42'
     _not_included:
       type: object
       title: Not included
@@ -1141,15 +1067,14 @@ components:
       example:
         meta:
           included: false
-    _single_linkage_nullable:
+    _collection_linkage:
       type: object
-      title: Single nullable linkage
+      title: Collection linkage
       properties:
         data:
-          anyOf:
-            - $ref: '#/components/schemas/_resource'
-            - type: 'null'
-              title: 'Null'
+          type: array
+          items:
+            $ref: '#/components/schemas/_resource'
       required:
         - data
     _resource:
@@ -1171,6 +1096,26 @@ components:
       example:
         type: tasks
         id: '42'
+    _single_relationship:
+      anyOf:
+        - $ref: '#/components/schemas/_single_linkage_nullable'
+        - $ref: '#/components/schemas/_not_included'
+      description: A JSON:API single relationship — links to one related resource or `null`.
+      example:
+        data:
+          type: tasks
+          id: '42'
+    _single_linkage_nullable:
+      type: object
+      title: Single nullable linkage
+      properties:
+        data:
+          anyOf:
+            - $ref: '#/components/schemas/_resource'
+            - type: 'null'
+              title: 'Null'
+      required:
+        - data
     resource_subsidiary:
       type: object
       title: Subsidiary Resource
@@ -1265,6 +1210,7 @@ components:
           example:
             - 123
         facility_costs:
+          type: integer
           title: Facility Costs
           description: Monthly facility/overhead costs allocated to this subsidiary.
           example:
@@ -1276,11 +1222,13 @@ components:
           example:
             eq: value
         facility_costs_default:
+          type: integer
           title: Facility Costs Default
           description: Facility costs in the organization's default currency.
           example:
             eq: value
         facility_costs_normalized:
+          type: integer
           title: Facility Costs Normalized
           description: Facility costs normalized to a common currency for cross-subsidiary comparison.
           example:
@@ -1340,6 +1288,8 @@ components:
         avatar_url:
           type: string
           title: Avatar Url
+        einvoice_configurations:
+          title: Einvoice Configurations
       example:
         id: '123'
         type: subsidiaries
@@ -1404,6 +1354,24 @@ components:
             - maxLength: 255
         show_delivery_date:
           $ref: '#/components/schemas/resource_subsidiary/properties/show_delivery_date'
+    _links:
+      type: object
+      title: Links
+      properties:
+        first:
+          type: string
+          format: uri
+        last:
+          type: string
+          format: uri
+        next:
+          type: string
+          format: uri
+        prev:
+          type: string
+          format: uri
+      required:
+        - first
     _filter_string:
       anyOf:
         - type: object
@@ -1682,6 +1650,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -1694,6 +1663,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible

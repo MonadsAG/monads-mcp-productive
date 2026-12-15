@@ -745,7 +745,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -762,7 +763,9 @@ components:
     error_code_automatic_invoicing_rule:
       enum:
         - bad_decimal_format
+        - budget_ended
         - invalid_attribute_value
+        - invoice_template_missing
         - next_invoice_date_before_budget_start
         - next_invoice_date_in_past
         - non_finite_number
@@ -791,7 +794,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -896,7 +898,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_automatic_invoicing_rule:
       type: object
       title: Automatic invoicing rule
@@ -1088,6 +1090,14 @@ components:
           type: string
           title: Processed At
           format: date-time
+          description: When the automatic invoice was created. It does not lock the rule, and deleting that invoice clears it.
+        current_period:
+          enum:
+            - create_now
+            - skip
+          type: string
+          title: Current Period
+          description: What to do when the computed `next_invoice_date` is today or earlier in the account time zone. Write-only, never returned and never stored. `create_now` saves today as `next_invoice_date` and creates the draft invoice in the background right after saving (the budget needs an invoice template, else 422 `invoice_template_missing`, and the budget's end date must not be before today, else 422 `budget_ended`). `skip` saves the computed date, or yesterday when it is today, so no invoice is created for this period, and is still accepted for an ended budget. Without it a date of today or earlier is a 422 `next_invoice_date_in_past`. Ignored when the computed date is after today.
       example:
         id: '7'
         type: automatic_invoicing_rules
@@ -1124,6 +1134,11 @@ components:
           $ref: '#/components/schemas/resource_automatic_invoicing_rule/properties/reference_date'
         skip_weekends:
           $ref: '#/components/schemas/resource_automatic_invoicing_rule/properties/skip_weekends'
+        current_period:
+          anyOf:
+            - $ref: '#/components/schemas/resource_automatic_invoicing_rule/properties/current_period'
+            - type: 'null'
+              title: 'Null'
     _automatic_invoicing_rule_create_attributes:
       allOf:
         - $ref: '#/components/schemas/_automatic_invoicing_rule_attributes'

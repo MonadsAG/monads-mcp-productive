@@ -165,6 +165,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/filter_person'
         - $ref: '#/components/parameters/sort_person'
+        - $ref: '#/components/parameters/resource_request_id_person'
         - $ref: '#/components/parameters/include_person'
         - $ref: '#/components/parameters/fields'
       responses:
@@ -207,6 +208,8 @@ paths:
           $ref: '#/components/responses/not_acceptable'
         '408':
           $ref: '#/components/responses/request_timeout'
+        '409':
+          $ref: '#/components/responses/conflict'
         '415':
           $ref: '#/components/responses/unsupported_media_type'
         '422':
@@ -265,6 +268,12 @@ paths:
             type: string
           required: true
           description: ID
+        - in: query
+          name: skip_invite
+          schema:
+            type: boolean
+          required: false
+          description: When true, no invitation e-mail is sent; the person becomes a virtual user.
       requestBody:
         $ref: '#/components/requestBodies/person_invite'
       responses:
@@ -280,6 +289,8 @@ paths:
           $ref: '#/components/responses/not_acceptable'
         '408':
           $ref: '#/components/responses/request_timeout'
+        '409':
+          $ref: '#/components/responses/conflict'
         '422':
           $ref: '#/components/responses/unprocessable_content'
         '423':
@@ -1225,7 +1236,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1283,7 +1295,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_person:
       type: object
       title: Person
@@ -2498,7 +2510,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -2589,6 +2600,12 @@ components:
     _person_update_attributes:
       type: object
       properties:
+        color_id:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/color_id'
+            - type: integer
+              title: Integer
+          description: A placeholder's color; ignored for any other person.
         company_id:
           $ref: '#/components/schemas/resource_person/properties/company_id'
         custom_role_id:
@@ -2936,6 +2953,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -2948,6 +2966,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -2984,12 +3003,86 @@ components:
       type: string
       title: Error Code
       description: Every error `code` the resource abilities and forms return with a 409.
+    _person_create_relationships:
+      type: object
+      description: The relationships a create accepts; a placeholder reads only subsidiary, and no create reads job_role yet.
+      properties:
+        company:
+          $ref: '#/components/schemas/_single_linkage'
+        subscribers:
+          $ref: '#/components/schemas/_collection_linkage'
+        subsidiary:
+          $ref: '#/components/schemas/_single_linkage_nullable'
+        job_role:
+          $ref: '#/components/schemas/_single_linkage_nullable'
     _person_create_attributes:
-      allOf:
-        - $ref: '#/components/schemas/_person_update_attributes'
-        - type: object
-          properties:
-            role_id: {}
+      type: object
+      description: A create makes a contact or a placeholder, never a person with a user (that is the invite), so it reads only these fields. A contact reads all of them but placeholder and color_id; a placeholder reads only first_name, color_id, custom_fields and subsidiary_id.
+      properties:
+        avatar_url:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/avatar_url'
+            - type: 'null'
+              title: 'Null'
+        color_id:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/color_id'
+            - type: integer
+              title: Integer
+          description: A placeholder's color; ignored for a contact.
+        company_id:
+          $ref: '#/components/schemas/resource_person/properties/company_id'
+        custom_fields:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/custom_fields'
+            - type: 'null'
+              title: 'Null'
+        email:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/email'
+            - type: 'null'
+              title: 'Null'
+        first_name:
+          $ref: '#/components/schemas/resource_person/properties/first_name'
+        granular_notification_preferences:
+          $ref: '#/components/schemas/resource_person/properties/granular_notification_preferences'
+        last_name:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/last_name'
+            - type: 'null'
+              title: 'Null'
+        nickname:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/nickname'
+            - type: 'null'
+              title: 'Null'
+        placeholder:
+          $ref: '#/components/schemas/resource_person/properties/placeholder'
+        subscriber_ids:
+          type: array
+          items:
+            anyOf:
+              - type: string
+                title: String
+                pattern: ^[0-9]+$
+              - type: integer
+                title: Integer
+        subsidiary_id:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/subsidiary_id'
+            - type: 'null'
+              title: 'Null'
+        tag_list:
+          $ref: '#/components/schemas/resource_person/properties/tag_list'
+        title:
+          anyOf:
+            - $ref: '#/components/schemas/resource_person/properties/title'
+            - type: 'null'
+              title: 'Null'
+        virtual:
+          $ref: '#/components/schemas/resource_person/properties/virtual'
+      required:
+        - first_name
     _links:
       type: object
       title: Links
@@ -3570,6 +3663,15 @@ components:
                   attributes:
                     type: object
                     properties:
+                      company_id:
+                        $ref: '#/components/schemas/resource_person/properties/company_id'
+                      custom_role_id:
+                        $ref: '#/components/schemas/resource_person/properties/custom_role_id'
+                      subsidiary_id:
+                        anyOf:
+                          - $ref: '#/components/schemas/resource_person/properties/subsidiary_id'
+                          - type: 'null'
+                            title: 'Null'
                       shared_seat:
                         $ref: '#/components/schemas/resource_person/properties/shared_seat'
                   relationships:
@@ -3580,7 +3682,7 @@ components:
                       custom_role:
                         $ref: '#/components/schemas/_single_linkage'
                       subsidiary:
-                        $ref: '#/components/schemas/_single_linkage'
+                        $ref: '#/components/schemas/_single_linkage_nullable'
                   type:
                     enum:
                       - people
@@ -3604,9 +3706,7 @@ components:
                   attributes:
                     $ref: '#/components/schemas/_person_create_attributes'
                   relationships:
-                    allOf:
-                      - $ref: '#/components/schemas/_person_relationships'
-                      - {}
+                    $ref: '#/components/schemas/_person_create_relationships'
                   type:
                     enum:
                       - people
@@ -3614,7 +3714,6 @@ components:
                 required:
                   - type
                   - attributes
-                  - relationships
                 example:
                   type: people
                   attributes:
@@ -3677,6 +3776,13 @@ components:
         additionalProperties:
           type: string
       required: false
+    resource_request_id_person:
+      in: query
+      name: resource_request_id
+      schema:
+        type: string
+      required: false
+      description: The resource request `sort=resource_request_match` (or `-resource_request_match`) scores people against. Without a known one, that sort has no effect.
     sort_person:
       in: query
       name: sort
