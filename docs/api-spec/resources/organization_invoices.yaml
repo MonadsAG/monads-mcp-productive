@@ -437,7 +437,13 @@ components:
                 items:
                   $ref: '#/components/schemas/_response_included'
               meta:
-                $ref: '#/components/schemas/_meta'
+                allOf:
+                  - $ref: '#/components/schemas/_meta'
+                  - type: object
+                    properties:
+                      has_more:
+                        type: boolean
+                        description: Answered by `GET /api/v2/organization_invoices` only. Whether Stripe holds more invoices after this page; the next page starts after the last `id` of this one (`starting_after`).
             required:
               - data
       description: Collection organization invoice
@@ -500,6 +506,9 @@ components:
         - billing_address_tax_id_code_required
         - billing_address_tax_id_code_unsupported
         - billing_address_tax_id_required
+        - billing_address_tax_ids_required
+        - billing_address_tax_id_code_duplicate
+        - billing_address_tax_ids_too_many
         - billing_group_seats_below_allocated
         - discontinued_products_not_allowed
         - email_invalid
@@ -608,7 +617,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -637,7 +647,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -742,7 +751,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_organization_invoice:
       type: object
       title: Organization invoice
@@ -751,13 +760,25 @@ components:
           type: object
           properties:
             amount:
-              $ref: '#/components/schemas/resource_organization_invoice/properties/amount'
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_invoice/properties/amount'
+                - type: 'null'
+                  title: 'Null'
             amount_due:
-              $ref: '#/components/schemas/resource_organization_invoice/properties/amount_due'
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_invoice/properties/amount_due'
+                - type: 'null'
+                  title: 'Null'
             amount_paid:
-              $ref: '#/components/schemas/resource_organization_invoice/properties/amount_paid'
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_invoice/properties/amount_paid'
+                - type: 'null'
+                  title: 'Null'
             amount_remaining:
-              $ref: '#/components/schemas/resource_organization_invoice/properties/amount_remaining'
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_invoice/properties/amount_remaining'
+                - type: 'null'
+                  title: 'Null'
             billing_cycle_change:
               $ref: '#/components/schemas/resource_organization_invoice/properties/billing_cycle_change'
             currency:
@@ -799,7 +820,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             status:
-              $ref: '#/components/schemas/resource_organization_invoice/properties/status'
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_invoice/properties/status'
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -932,11 +956,15 @@ components:
               amount:
                 type: integer
               description:
-                type: string
+                type:
+                  - string
+                  - 'null'
               proration:
                 type: boolean
               quantity:
-                type: integer
+                type:
+                  - integer
+                  - 'null'
           title: Lines
         number:
           type: string

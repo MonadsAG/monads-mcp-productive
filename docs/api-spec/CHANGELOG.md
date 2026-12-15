@@ -1,5 +1,40 @@
 # Productive.io API Changelog
 
+## 2026-12-15
+
+**Spec:** OpenAPI 3.1.0, 522 paths, 846 operations
+
+### New paths
+
+- `/api/v2/job_role_rate_cards/copy`
+
+### Filter keys
+
+- **einvoice_configuration**: added `target`
+- **financial_item_report**: added `id`
+- **search_quick**: added `accessible_doc_id`
+- **whiteboard**: added `name`
+
+### Resource attributes
+
+- **approval_status**: added `last_email_sent_at`
+- **automatic_invoicing_rule**: added `current_period`
+- **chat_conversation**: added `viewer_agent_ids`, `viewer_role`
+- **chat_participant**: added `access_to_me`, `agent_instructions`, `agent_settings_editable`, `agent_wakes_on`
+- **custom_domain**: added `updated_at`
+- **document_type**: added `approval_note`
+- **einvoice_configuration**: added `offered_countries`, `target`
+- **erasure_count**: removed `unallocated_expenses`
+- **integration_option**: added `connected_by_other_organization`
+- **organization**: added `notetaker_display_name`, `notetaker_join_message`
+- **proposal**: added `approval_note_interpolated`, `approval_subscribers`
+- **service_assignment**: added `updated_at`
+- **service_type_assignment**: added `updated_at`
+- **subsidiary**: added `einvoice_configurations`
+- **time_entry**: added `export_error`, `export_id`, `export_status`, `export_url`, `exported_at`
+
+---
+
 ## 2026-12-07
 
 **Spec:** OpenAPI 3.1.0, 521 paths, 845 operations

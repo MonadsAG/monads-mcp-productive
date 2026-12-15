@@ -779,6 +779,9 @@ components:
         - billing_address_tax_id_code_required
         - billing_address_tax_id_code_unsupported
         - billing_address_tax_id_required
+        - billing_address_tax_ids_required
+        - billing_address_tax_id_code_duplicate
+        - billing_address_tax_ids_too_many
         - billing_group_seats_below_allocated
         - discontinued_products_not_allowed
         - email_invalid
@@ -909,7 +912,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -938,7 +942,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1043,7 +1046,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_organization_subscription:
       type: object
       title: Organization subscription
@@ -1063,15 +1066,9 @@ components:
             shared_seats_used:
               $ref: '#/components/schemas/resource_organization_subscription/properties/shared_seats_used'
             tax_id_requirement:
-              anyOf:
-                - $ref: '#/components/schemas/resource_organization_subscription/properties/tax_id_requirement'
-                - type: 'null'
-                  title: 'Null'
+              $ref: '#/components/schemas/resource_organization_subscription/properties/tax_id_requirement'
             balance:
-              anyOf:
-                - $ref: '#/components/schemas/resource_organization_subscription/properties/balance'
-                - type: string
-                  title: String
+              $ref: '#/components/schemas/resource_organization_subscription/properties/balance'
             billing_address:
               anyOf:
                 - $ref: '#/components/schemas/resource_organization_subscription/properties/billing_address'
@@ -1145,7 +1142,10 @@ components:
             payment_method_id:
               $ref: '#/components/schemas/resource_organization_subscription/properties/payment_method_id'
             plan_cycle:
-              $ref: '#/components/schemas/resource_organization_subscription/properties/plan_cycle'
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_subscription/properties/plan_cycle'
+                - type: 'null'
+                  title: 'Null'
             product_types:
               $ref: '#/components/schemas/resource_organization_subscription/properties/product_types'
             seats:
@@ -1209,6 +1209,20 @@ components:
               type: array
               items:
                 type: string
+            avatar_url:
+              anyOf:
+                - type: string
+                  title: String
+                - type: 'null'
+                  title: 'Null'
+              description: Organization avatar, on a billing-group owner or member included through billing_group_owner or billing_group_members
+            name:
+              anyOf:
+                - type: string
+                  title: String
+                - type: 'null'
+                  title: 'Null'
+              description: Organization name, on a billing-group owner or member included through billing_group_owner or billing_group_members
         id:
           type: string
         relationships:
@@ -1315,7 +1329,7 @@ components:
       description: The subscription details for an organization's Productive plan, including billing, seats, and plan information.
       properties:
         balance:
-          type: number
+          type: string
           title: Balance
           description: The account's current Stripe balance in cents (negative means credit).
           example:
@@ -1339,6 +1353,7 @@ components:
           example:
             eq: value
         billing_group_member:
+          type: boolean
           title: Billing Group Member
           description: Whether this organization is a member of a billing group managed by another organization.
           example:
@@ -1408,6 +1423,7 @@ components:
           example:
             eq: value
         current_products:
+          type: object
           title: Current Products
           description: The list of product modules currently active on the subscription.
           example:
@@ -1441,6 +1457,7 @@ components:
           example:
             - 123
         plan_cycle:
+          type: string
           title: Plan Cycle
           description: The billing cycle of the plan (monthly or annual).
           example:
@@ -1458,6 +1475,7 @@ components:
         product_types:
           type: array
           items:
+            type: object
             description: A product type entry within the subscription's product_types list.
             example:
               eq: active
@@ -1472,6 +1490,7 @@ components:
           example:
             eq: value
         seats_pending:
+          type: integer
           title: Seats Pending
           description: The number of seats with a pending change (e.g. scheduled to be added or removed).
           example:
@@ -1530,6 +1549,7 @@ components:
           example:
             gt: '2026-01-01'
         trial_plan_active:
+          type: boolean
           title: Trial Plan Active
           description: Whether a trial plan upgrade is currently active for this organization.
           example:
@@ -1815,6 +1835,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -1827,6 +1848,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible

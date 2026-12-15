@@ -184,6 +184,8 @@ paths:
           $ref: '#/components/responses/not_acceptable'
         '408':
           $ref: '#/components/responses/request_timeout'
+        '422':
+          $ref: '#/components/responses/unprocessable_content_price'
         '423':
           $ref: '#/components/responses/locked'
         '429':
@@ -289,6 +291,34 @@ components:
           schema:
             type: string
       description: Locked
+    unprocessable_content_price:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_price'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    source:
+                      $ref: '#/components/schemas/error/properties/source'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Unprocessable Content
     request_timeout:
       content:
         application/vnd.api+json:
@@ -684,6 +714,30 @@ components:
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 423.
+    error_code_price:
+      enum:
+        - bad_decimal_format
+        - billing_method_not_allowed_for_service
+        - custom_field_invalid_option
+        - custom_field_invalid_person
+        - custom_field_not_found
+        - custom_field_value_not_date
+        - custom_field_value_not_number
+        - custom_field_value_out_of_range
+        - discount_amount_exceeds_line_total
+        - discount_amount_not_allowed_on_non_fixed
+        - discount_mode_ambiguous
+        - invalid_attribute_value
+        - markup_amount_not_allowed_on_non_fixed
+        - markup_amount_requires_positive_rate
+        - non_finite_number
+        - null_bytes_in_params
+        - percentage_billing_type_not_allowed
+        - rate_cards_feature_unavailable
+        - role_bill_rate_setting_disabled
+      type: string
+      title: Error Code
+      description: Every error `code` the prices endpoints can return in a 422 response.
     error_code_request_timeout:
       enum:
         - db_max_execution_time
@@ -776,7 +830,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -820,7 +875,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -925,7 +979,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 216 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_price:
       type: object
       title: Price
@@ -979,6 +1033,8 @@ components:
               anyOf:
                 - type: string
                   title: Discount
+                - type: integer
+                  title: Integer
                 - type: 'null'
                   title: 'Null'
             editor_config:
@@ -995,8 +1051,6 @@ components:
             estimated_hours:
               anyOf:
                 - $ref: '#/components/schemas/resource_price/properties/estimated_hours'
-                - type: string
-                  title: String
                 - type: 'null'
                   title: 'Null'
             expense_tracking_enabled:
@@ -1209,11 +1263,17 @@ components:
           example:
             eq: value
         currency_default:
+          type:
+            - string
+            - 'null'
           title: Currency Default
           description: Price in the organization's default currency.
           example:
             eq: value
         currency_normalized:
+          type:
+            - string
+            - 'null'
           title: Currency Normalized
           description: Currency-normalized price for reporting purposes.
           example:
@@ -1247,23 +1307,25 @@ components:
           example:
             eq: value
         estimated_cost:
-          type: number
+          type: integer
           title: Estimated Cost
           description: The estimated cost of this price entry in the entry's currency, in whole currency units.
           example:
             gt: 0
         estimated_cost_default:
+          type: integer
           title: Estimated Cost Default
           description: The estimated cost converted to the organization's default currency, in whole currency units.
           example:
             gt: 0
         estimated_cost_normalized:
+          type: integer
           title: Estimated Cost Normalized
           description: The estimated cost converted to the organization's normalized currency, in whole currency units.
           example:
             gt: 0
         estimated_hours:
-          type: number
+          type: string
           title: Estimated Hours
           description: The estimated number of hours for this price entry.
           example:
@@ -1304,7 +1366,7 @@ components:
           example:
             eq: value
         rate:
-          type: number
+          type: integer
           title: Rate
           description: Billing rate in the rate card's currency.
           example:
@@ -1330,11 +1392,13 @@ components:
           example:
             gt: 0
         rate_default:
+          type: integer
           title: Rate Default
           description: Rate in the organization's default currency.
           example:
             gt: 0
         rate_normalized:
+          type: integer
           title: Rate Normalized
           description: Rate normalized to a common currency for cross-company comparison.
           example:
@@ -1414,15 +1478,19 @@ components:
           title: Budget Total
           description: Budget total in cents, entered on role-billed rates (0 or more). Stored as 0 on rates billed by service, whatever is sent. Omitting it on an update keeps the stored value, and `null` stores 0.
         budget_total_default:
+          type: number
           title: Budget Total Default
         budget_total_normalized:
+          type: number
           title: Budget Total Normalized
         markup_amount:
           type: number
           title: Markup Amount
         markup_amount_default:
+          type: number
           title: Markup Amount Default
         markup_amount_normalized:
+          type: number
           title: Markup Amount Normalized
         markup_type:
           enum:
@@ -1499,12 +1567,14 @@ components:
           $ref: '#/components/schemas/resource_price/properties/editor_config'
         estimated_cost:
           anyOf:
-            - $ref: '#/components/schemas/resource_price/properties/estimated_cost'
+            - type: number
+              title: Estimated Cost
             - type: 'null'
               title: 'Null'
         estimated_hours:
           anyOf:
-            - $ref: '#/components/schemas/resource_price/properties/estimated_hours'
+            - type: number
+              title: Estimated Hours
             - type: 'null'
               title: 'Null'
         expense_tracking_enabled:
@@ -1528,7 +1598,8 @@ components:
               title: 'Null'
           description: For a service-billed price, sending null on create stores 0.0. Sending null on update clears a previously nonzero quantity to null.
         rate:
-          $ref: '#/components/schemas/resource_price/properties/rate'
+          type: number
+          title: Rate
         time_tracking_enabled:
           $ref: '#/components/schemas/resource_price/properties/time_tracking_enabled'
         unit_id:
@@ -1560,7 +1631,9 @@ components:
         - type: object
           properties:
             rate:
-              $ref: '#/components/schemas/resource_price/properties/rate'
+              type: number
+              title: Rate
+              description: Optional. An omitted rate is stored as 0. A role-billed rate is always stored with rate 0. An explicit null answers 422 on a rate billed by service.
     _links:
       type: object
       title: Links
