@@ -36,6 +36,14 @@ description: |-
   Expenses support attachments and custom fields.
 x-filters:
   expense:
+    allocation_status:
+      description: Filter by whether the expense is allocated to a service (allocated) or not linked to any service (unallocated).
+    approved_at: {}
+    designated_approver_id: {}
+    updated_at: {}
+    updater_id: {}
+    approved_by_actual_approver_id: {}
+    approved_for_assigned_approver_id: {}
     amount: {}
     amount_with_tax: {}
     approval_status:
@@ -110,14 +118,6 @@ x-filters:
     vendor_id: {}
     with_draft:
       description: Filter expenses by whether drafts are included.
-    allocation_status:
-      description: Filter by whether the expense is allocated to a service (allocated) or not linked to any service (unallocated).
-    approved_at: {}
-    designated_approver_id: {}
-    updated_at: {}
-    updater_id: {}
-    approved_by_actual_approver_id: {}
-    approved_for_assigned_approver_id: {}
 paths:
   /api/v2/expenses/{id}/approve:
     patch:
@@ -1351,6 +1351,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -1418,6 +1419,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -1430,6 +1432,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -1558,7 +1561,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1587,7 +1591,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1692,7 +1695,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_expense:
       type: object
       title: Expense
@@ -1712,12 +1715,6 @@ components:
                   title: 'Null'
             export_status:
               $ref: '#/components/schemas/resource_expense/properties/export_status'
-            markup_amount:
-              $ref: '#/components/schemas/resource_expense/properties/markup_amount'
-            markup_amount_default:
-              $ref: '#/components/schemas/resource_expense/properties/markup_amount_default'
-            markup_amount_normalized:
-              $ref: '#/components/schemas/resource_expense/properties/markup_amount_normalized'
             allocation_status:
               enum:
                 - allocated
@@ -1755,15 +1752,24 @@ components:
                 - type: 'null'
                   title: 'Null'
             created_at:
-              $ref: '#/components/schemas/resource_expense/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_expense/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             currency:
               anyOf:
                 - $ref: '#/components/schemas/resource_expense/properties/currency'
                 - type: 'null'
             currency_default:
-              $ref: '#/components/schemas/resource_expense/properties/currency_default'
+              anyOf:
+                - $ref: '#/components/schemas/resource_expense/properties/currency_default'
+                - type: 'null'
+                  title: 'Null'
             currency_normalized:
-              $ref: '#/components/schemas/resource_expense/properties/currency_normalized'
+              anyOf:
+                - $ref: '#/components/schemas/resource_expense/properties/currency_normalized'
+                - type: 'null'
+                  title: 'Null'
             custom_fields:
               anyOf:
                 - $ref: '#/components/schemas/resource_expense/properties/custom_fields'
@@ -1789,20 +1795,12 @@ components:
                   title: 'Null'
             exchange_rate:
               anyOf:
-                - anyOf:
-                    - $ref: '#/components/schemas/resource_expense/properties/exchange_rate'
-                    - type: string
-                      title: String
-                  title: Id
+                - $ref: '#/components/schemas/resource_expense/properties/exchange_rate'
                 - type: 'null'
                   title: 'Null'
             exchange_rate_normalized:
               anyOf:
-                - anyOf:
-                    - $ref: '#/components/schemas/resource_expense/properties/exchange_rate_normalized'
-                    - type: string
-                      title: String
-                  title: Id
+                - $ref: '#/components/schemas/resource_expense/properties/exchange_rate_normalized'
                 - type: 'null'
                   title: 'Null'
             export_id:
@@ -1875,10 +1873,8 @@ components:
                   title: 'Null'
             quantity_received:
               anyOf:
-                - type: 'null'
                 - $ref: '#/components/schemas/resource_expense/properties/quantity_received'
-                - type: string
-                  title: String
+                - type: 'null'
             recognized_revenue:
               $ref: '#/components/schemas/resource_expense/properties/recognized_revenue'
             recognized_revenue_default:
@@ -1921,7 +1917,10 @@ components:
             total_amount_with_tax_normalized:
               $ref: '#/components/schemas/resource_expense/properties/total_amount_with_tax_normalized'
             updated_at:
-              $ref: '#/components/schemas/resource_expense/properties/updated_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_expense/properties/updated_at'
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -2061,6 +2060,84 @@ components:
       title: Expense Resource
       description: A non-labor cost logged against a budget service. Expenses track vendor costs, support approval and reimbursement workflows, and can be invoiced to clients.
       properties:
+        allocation_status:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Allocation Status
+          description: Whether this expense has been allocated to a service, or is unallocated (when the expense-without-service feature is enabled).
+          example:
+            eq: active
+        designated_approver_id:
+          type: integer
+          title: Designated Approver
+          description: ID of the person designated as the approver for this expense's budget.
+          example:
+            - 123
+        markup:
+          type: string
+          title: Markup
+          description: The markup percentage applied on top of the expense cost when billing to the client. Takes precedence over `billable_amount` if both are sent in the same request.
+          example:
+            eq: value
+        description:
+          type: string
+          title: Description
+        updated_at:
+          type: string
+          title: Updated At
+          format: date-time
+        updater:
+          title: Updater
+        updater_id:
+          type: integer
+          title: Updater
+        export_error:
+          type: object
+          title: Export Error
+          properties:
+            affected_elements:
+              type: array
+              items:
+                anyOf:
+                  - type: string
+                  - type: object
+                    properties:
+                      name:
+                        type: string
+                      reason:
+                        type: string
+            code:
+              type:
+                - string
+                - 'null'
+            detail:
+              type:
+                - string
+                - 'null'
+            help_url:
+              type:
+                - string
+                - 'null'
+            title:
+              type:
+                - string
+                - 'null'
+            request_id:
+              type:
+                - string
+                - number
+        approved_by_actual_approver_id:
+          type: integer
+          title: Approved By Actual Approver
+        approved_for_assigned_approver_id:
+          type: integer
+          title: Approved For Assigned Approver
+        budget:
+          title: Budget
+        import:
+          title: Import
         amount:
           type: integer
           title: Amount
@@ -2068,26 +2145,31 @@ components:
           example:
             gt: 0
         amount_default:
+          type: integer
           title: Amount Default
           description: Unit cost of the expense in the organization default currency.
           example:
             gt: 0
         amount_normalized:
+          type: integer
           title: Amount Normalized
           description: Unit cost of the expense in the budget currency.
           example:
             gt: 0
         amount_with_tax:
+          type: integer
           title: Amount With Tax
           description: Unit amount including tax in the expense currency.
           example:
             gt: 0
         amount_with_tax_default:
+          type: integer
           title: Amount With Tax Default
           description: Unit amount including tax in the organization default currency.
           example:
             gt: 0
         amount_with_tax_normalized:
+          type: integer
           title: Amount With Tax Normalized
           description: Unit amount including tax in the budget currency.
           example:
@@ -2109,6 +2191,7 @@ components:
           example:
             eq: active
         approved:
+          type: boolean
           title: Approved
           description: Whether this expense has been approved.
           example:
@@ -2161,11 +2244,13 @@ components:
           example:
             gt: 0
         billable_amount_default:
+          type: integer
           title: Billable Amount Default
           description: Amount to be billed to the client in the organization default currency.
           example:
             gt: 0
         billable_amount_normalized:
+          type: integer
           title: Billable Amount Normalized
           description: Amount to be billed to the client in the budget currency.
           example:
@@ -2207,11 +2292,13 @@ components:
           example:
             eq: value
         currency_default:
+          type: string
           title: Currency Default
           description: Organization default currency code.
           example:
             eq: value
         currency_normalized:
+          type: string
           title: Currency Normalized
           description: Budget currency code.
           example:
@@ -2300,13 +2387,13 @@ components:
           example:
             gt: '2026-01-01'
         exchange_rate:
-          type: number
+          type: string
           title: Exchange Rate
           description: Exchange rate from expense currency to organization default currency.
           example:
             gt: 0
         exchange_rate_normalized:
-          type: number
+          type: string
           title: Exchange Rate Normalized
           description: Exchange rate from expense currency to budget currency.
           example:
@@ -2359,6 +2446,7 @@ components:
           example:
             eq: value
         exported:
+          type: boolean
           title: Exported
           description: Whether the expense has been exported to external accounting software.
           example:
@@ -2511,16 +2599,19 @@ components:
           example:
             eq: value
         profit:
+          type: integer
           title: Profit
           description: Difference between billable amount and total cost in the expense currency.
           example:
             eq: value
         profit_default:
+          type: integer
           title: Profit Default
           description: Difference between billable amount and total cost in the organization default currency.
           example:
             eq: value
         profit_normalized:
+          type: integer
           title: Profit Normalized
           description: Difference between billable amount and total cost in the budget currency.
           example:
@@ -2544,13 +2635,13 @@ components:
           description: ID of the purchase order this expense belongs to.
           example: 1234567
         quantity:
-          type: number
+          type: string
           title: Quantity
           description: Number of units on the expense.
           example:
             eq: value
         quantity_received:
-          type: number
+          type: string
           title: Quantity Received
           description: Number of units received (for purchase order expenses).
           example:
@@ -2567,16 +2658,19 @@ components:
           example:
             eq: active
         recognized_revenue:
+          type: integer
           title: Recognized Revenue
           description: Expected revenue based on the service's billing type in the expense currency.
           example:
             eq: value
         recognized_revenue_default:
+          type: integer
           title: Recognized Revenue Default
           description: Expected revenue based on the service's billing type in the organization default currency.
           example:
             eq: value
         recognized_revenue_normalized:
+          type: integer
           title: Recognized Revenue Normalized
           description: Expected revenue based on the service's billing type in the budget currency.
           example:
@@ -2605,6 +2699,7 @@ components:
           example:
             eq: value
         rejected:
+          type: boolean
           title: Rejected
           description: Whether this expense was rejected during approval.
           example:
@@ -2707,31 +2802,37 @@ components:
           example:
             - 123
         total_amount:
+          type: integer
           title: Total Amount
           description: Total cost (quantity × unit amount) before tax in the expense currency.
           example:
             gt: 0
         total_amount_default:
+          type: integer
           title: Total Amount Default
           description: Total cost (quantity × unit amount) before tax in the organization default currency.
           example:
             gt: 0
         total_amount_normalized:
+          type: integer
           title: Total Amount Normalized
           description: Total cost (quantity × unit amount) before tax in the budget currency.
           example:
             gt: 0
         total_amount_with_tax:
+          type: integer
           title: Total Amount With Tax
           description: Total amount including tax in the expense currency.
           example:
             gt: 0
         total_amount_with_tax_default:
+          type: integer
           title: Total Amount With Tax Default
           description: Total amount including tax in the organization default currency.
           example:
             gt: 0
         total_amount_with_tax_normalized:
+          type: integer
           title: Total Amount With Tax Normalized
           description: Total amount including tax in the budget currency.
           example:
@@ -2753,82 +2854,6 @@ components:
           description: Whether to include draft expenses in results.
           example:
             eq: value
-        allocation_status:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Allocation Status
-          description: Whether this expense has been allocated to a service, or is unallocated (when the expense-without-service feature is enabled).
-          example:
-            eq: active
-        designated_approver_id:
-          type: integer
-          title: Designated Approver
-          description: ID of the person designated as the approver for this expense's budget.
-          example:
-            - 123
-        markup:
-          type: number
-          title: Markup
-          description: The markup percentage applied on top of the expense cost when billing to the client. Takes precedence over `billable_amount` if both are sent in the same request.
-          example:
-            eq: value
-        description:
-          type: string
-          title: Description
-        updated_at:
-          type: string
-          title: Updated At
-          format: date-time
-        updater:
-          title: Updater
-        updater_id:
-          type: integer
-          title: Updater
-        export_error:
-          type: object
-          title: Export Error
-          nullable: true
-          properties:
-            affected_elements:
-              type: array
-              items:
-                type: object
-                properties:
-                  name:
-                    type: string
-                  reason:
-                    type: string
-            code:
-              type: string
-              nullable: true
-            detail:
-              type: string
-              nullable: true
-            help_url:
-              type: string
-              nullable: true
-            title:
-              type: string
-              nullable: true
-        markup_amount:
-          type: integer
-          title: Markup Amount
-        markup_amount_default:
-          title: Markup Amount Default
-        markup_amount_normalized:
-          title: Markup Amount Normalized
-        approved_by_actual_approver_id:
-          type: integer
-          title: Approved By Actual Approver
-        approved_for_assigned_approver_id:
-          type: integer
-          title: Approved For Assigned Approver
-        budget:
-          title: Budget
-        import:
-          title: Import
       example:
         id: '345'
         type: expenses
@@ -2939,12 +2964,10 @@ components:
               unit_price:
                 $ref: '#/components/schemas/resource_expense_line_item/properties/unit_price'
         markup:
-          $ref: '#/components/schemas/resource_expense/properties/markup'
-        markup_amount:
           anyOf:
-            - $ref: '#/components/schemas/resource_expense/properties/markup_amount'
-            - type: 'null'
-              title: 'Null'
+            - $ref: '#/components/schemas/resource_expense/properties/markup'
+            - type: number
+              title: Number
         name:
           $ref: '#/components/schemas/resource_expense/properties/name'
         paid_on:
@@ -2962,6 +2985,8 @@ components:
         quantity:
           anyOf:
             - $ref: '#/components/schemas/resource_expense/properties/quantity'
+            - type: number
+              title: Number
             - type: 'null'
               title: 'Null'
         reimbursable:
@@ -3023,9 +3048,11 @@ components:
           title: Unit Price
           example: 15000
         unit_price_default:
+          type: integer
           title: Unit Price Default
           example: 16500
         unit_price_normalized:
+          type: integer
           title: Unit Price Normalized
           example: 16500
         organization:
@@ -3073,199 +3100,6 @@ components:
           format: uri
       required:
         - first
-    _filter_expense_ids_value:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-        - $ref: '#/components/schemas/_request_id'
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            $ref: '#/components/schemas/_request_id'
-          title: List
-      title: Expense filter ids (value only, operation ignored)
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
-    _filter_expense_ids:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-            not_eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-            gt:
-              $ref: '#/components/schemas/_request_id'
-            lt:
-              $ref: '#/components/schemas/_request_id'
-            gt_eq:
-              $ref: '#/components/schemas/_request_id'
-            lt_eq:
-              $ref: '#/components/schemas/_request_id'
-            contains:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-            not_contain:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-            any_of:
-              anyOf:
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-            none_of:
-              anyOf:
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-        - $ref: '#/components/schemas/_request_id'
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            $ref: '#/components/schemas/_request_id'
-          title: List
-      title: Expense filter ids
-    _filter_date:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-              format: date
-            not_eq:
-              type: string
-              format: date
-            gt:
-              type: string
-              format: date
-            lt:
-              type: string
-              format: date
-            gt_eq:
-              type: string
-              format: date
-            lt_eq:
-              type: string
-              format: date
-        - type: string
-          title: Date
-          format: date
-      title: Filter date
-    _filter_expense_ids_eq:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-            not_eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-        - $ref: '#/components/schemas/_request_id'
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            $ref: '#/components/schemas/_request_id'
-          title: List
-      title: Expense filter ids (eq and not_eq only)
-    _filter_expense_date_blank:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - type: string
-                  title: Date
-                  format: date
-                - type: string
-                  title: Blank (IS NULL)
-                  maxLength: 0
-            not_eq:
-              anyOf:
-                - type: string
-                  title: Date
-                  format: date
-                - type: string
-                  title: Blank (IS NULL)
-                  maxLength: 0
-            gt:
-              type: string
-              format: date
-            lt:
-              type: string
-              format: date
-            gt_eq:
-              type: string
-              format: date
-            lt_eq:
-              type: string
-              format: date
-        - type: string
-          title: Date
-          format: date
-        - type: string
-          title: Blank (IS NULL)
-          maxLength: 0
-      title: Expense filter date (blank allowed)
     _filter_expense_ids_blank:
       anyOf:
         - type: object
@@ -3341,6 +3175,18 @@ components:
           title: Blank (IS NULL)
           maxLength: 0
       title: Expense filter ids (blank allowed)
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_expense_ids_eq_blank:
       anyOf:
         - type: object
@@ -3378,6 +3224,74 @@ components:
           title: Blank (IS NULL)
           maxLength: 0
       title: Expense filter ids (eq and not_eq only, blank allowed)
+    _filter_expense_ids_eq:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+            not_eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+      title: Expense filter ids (eq and not_eq only)
+    _filter_expense_date_blank:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              anyOf:
+                - type: string
+                  title: Date
+                  format: date
+                - type: string
+                  title: Blank (IS NULL)
+                  maxLength: 0
+            not_eq:
+              anyOf:
+                - type: string
+                  title: Date
+                  format: date
+                - type: string
+                  title: Blank (IS NULL)
+                  maxLength: 0
+            gt:
+              type: string
+              format: date
+            lt:
+              type: string
+              format: date
+            gt_eq:
+              type: string
+              format: date
+            lt_eq:
+              type: string
+              format: date
+        - type: string
+          title: Date
+          format: date
+        - type: string
+          title: Blank (IS NULL)
+          maxLength: 0
+      title: Expense filter date (blank allowed)
     _filter_boolean:
       anyOf:
         - type: object
@@ -3467,6 +3381,119 @@ components:
         - type: string
           title: String
       title: Expense filter string (blank allowed)
+    _filter_expense_ids:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+            not_eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+            gt:
+              $ref: '#/components/schemas/_request_id'
+            lt:
+              $ref: '#/components/schemas/_request_id'
+            gt_eq:
+              $ref: '#/components/schemas/_request_id'
+            lt_eq:
+              $ref: '#/components/schemas/_request_id'
+            contains:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+            not_contain:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+            any_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+            none_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+      title: Expense filter ids
+    _filter_expense_ids_value:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+      title: Expense filter ids (value only, operation ignored)
+    _filter_date:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+              format: date
+            not_eq:
+              type: string
+              format: date
+            gt:
+              type: string
+              format: date
+            lt:
+              type: string
+              format: date
+            gt_eq:
+              type: string
+              format: date
+            lt_eq:
+              type: string
+              format: date
+        - type: string
+          title: Date
+          format: date
+      title: Filter date
     _filter_expense_string_list:
       anyOf:
         - type: object

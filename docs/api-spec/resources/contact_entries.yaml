@@ -5,6 +5,7 @@ info:
 description: Contact information records (email, phone, website, postal address) for companies and people. Multiple contact entries can be attached to a single company or person, each with a type (e.g. work, personal) and optional billing-specific fields.
 x-filters:
   contact_entry:
+    id: {}
     company_id:
       description: Filter by client company.
     contactable_id:
@@ -17,7 +18,6 @@ x-filters:
       description: Filter by the associated person.
     subsidiary_id:
       description: Filter by the associated subsidiary.
-    id: {}
 paths:
   /api/v2/contact_entries:
     get:
@@ -760,7 +760,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -810,7 +811,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -915,7 +915,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_contact_entry:
       type: object
       title: Contact entry
@@ -958,7 +958,10 @@ components:
             external_id:
               $ref: '#/components/schemas/resource_contact_entry/properties/external_id'
             name:
-              $ref: '#/components/schemas/resource_contact_entry/properties/name'
+              anyOf:
+                - $ref: '#/components/schemas/resource_contact_entry/properties/name'
+                - type: 'null'
+                  title: 'Null'
             phone:
               anyOf:
                 - $ref: '#/components/schemas/resource_contact_entry/properties/phone'
@@ -1082,6 +1085,17 @@ components:
       title: Contact entry Resource
       description: Contact information record (email, phone, website, or postal address) for a company or person. Supports multiple entries per contact with type classification. Billing-specific fields (billing_address, billing_email, VAT) are available for company contacts with financials enabled.
       properties:
+        proposal:
+          title: Proposal
+        external_id:
+          type:
+            - string
+            - 'null'
+          title: External
+          readOnly: true
+        id:
+          type: integer
+          title: Id
         address:
           type: string
           title: Address
@@ -1247,17 +1261,6 @@ components:
           description: The ZIP or postal code.
           example:
             eq: value
-        proposal:
-          title: Proposal
-        external_id:
-          type:
-            - string
-            - 'null'
-          title: External
-          readOnly: true
-        id:
-          type: integer
-          title: Id
       example:
         id: '16235'
         type: contact_entries
@@ -1420,6 +1423,10 @@ components:
           format: uri
       required:
         - first
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_id_ops:
       anyOf:
         - type: object
@@ -1569,10 +1576,6 @@ components:
                 title: Integer
           title: List
       title: Id filter operations
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
   requestBodies:
     contact_entry_update:
       content:

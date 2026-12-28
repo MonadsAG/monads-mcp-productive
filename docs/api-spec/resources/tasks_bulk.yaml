@@ -4,6 +4,21 @@ info:
   version: 2.0.0
 x-filters:
   task:
+    bookable_after: {}
+    bookable_before: {}
+    template_id:
+      description: Filter tasks by the template they were created from.
+    trackable_by_person_id:
+      description: Filter tasks that the specified person is permitted to track time on.
+    booked_time: {}
+    description: {}
+    future_booked_time: {}
+    left_to_schedule_time: {}
+    net_unplanned_time: {}
+    level:
+      description: 'Filter by depth in the subtask tree: 0 for root tasks, 1 for subtasks, 2 for subtasks of a subtask.'
+    root_task_id:
+      description: Filter by root task to get every subtask in its tree at any depth. The root task itself isn't returned.
     tags:
       description: Filter by tag name(s); use null to match tasks with no tags.
     after: {}
@@ -118,21 +133,6 @@ x-filters:
       description: 'Filter by status category: not started (1), started (2), or closed (3).'
     workflow_status_id:
       description: Filter by workflow status ID.
-    bookable_after: {}
-    bookable_before: {}
-    template_id:
-      description: Filter tasks by the template they were created from.
-    trackable_by_person_id:
-      description: Filter tasks that the specified person is permitted to track time on.
-    booked_time: {}
-    description: {}
-    future_booked_time: {}
-    left_to_schedule_time: {}
-    net_unplanned_time: {}
-    level:
-      description: 'Filter by depth in the subtask tree: 0 for root tasks, 1 for subtasks, 2 for subtasks of a subtask.'
-    root_task_id:
-      description: Filter by root task to get every subtask in its tree at any depth. The root task itself isn't returned.
 paths:
   /api/v2/tasks:
     patch:
@@ -858,6 +858,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -925,6 +926,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -937,6 +939,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -1065,7 +1068,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1094,7 +1098,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1174,6 +1177,7 @@ components:
         - no_project_membership
         - non_finite_number
         - null_bytes_in_params
+        - parent_task_private_not_allowed
         - percentage_service_not_allowed_on_task
         - repeat_on_weekday_invalid
         - repeating_tasks_feature_unavailable
@@ -1252,7 +1256,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_task:
       type: object
       title: Task
@@ -2340,7 +2344,7 @@ components:
             - 3
           type: integer
           title: Type
-          description: 'Task type: regular task, subtask, or milestone.'
+          description: Whether the task is a regular task or a key task.
           example:
             - 123
         updated_at:
@@ -2412,6 +2416,7 @@ components:
         description:
           type: string
           title: Description
+          description: Description of the task, as HTML.
           example: |-
             # Investigate customer report
 
@@ -2484,9 +2489,14 @@ components:
           type: integer
           title: Level
           description: Depth of the task in its subtask tree. A task at level 2 can't have subtasks.
+          example: 1
         root_task:
           title: Root Task
           description: The root task of the subtask tree, if this is a subtask.
+          example:
+            data:
+              type: tasks
+              id: '5560100'
         root_task_id:
           anyOf:
             - type: string
@@ -2496,6 +2506,8 @@ components:
               title: Integer
           title: Root Task
           description: Filter by root task to get every subtask in its tree at any depth. The root task itself isn't returned.
+          example:
+            - 5560100
       example:
         id: '120501'
         type: tasks
@@ -2560,6 +2572,7 @@ components:
             data: null
     _task_update_relationships:
       type: object
+      description: Relationships to change on the task. Send `null` to clear a nullable one.
       properties:
         service:
           $ref: '#/components/schemas/_single_linkage_nullable'
@@ -2577,6 +2590,15 @@ components:
           $ref: '#/components/schemas/_single_linkage_nullable'
         project:
           $ref: '#/components/schemas/_single_linkage'
+      example:
+        task_list:
+          data:
+            type: task_lists
+            id: '7781'
+        assignee:
+          data:
+            type: people
+            id: '5634'
     _single_linkage:
       type: object
       title: Single linkage
@@ -2587,27 +2609,37 @@ components:
         - data
     _task_update_attributes:
       type: object
+      description: Attributes to change on the task. Only the attributes sent are updated.
       properties:
         custom_fields:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/custom_fields'
             - type: 'null'
               title: 'Null'
+          description: Custom field values, keyed by custom field ID.
+          example:
+            '7421': High
         description:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/description'
             - type: 'null'
               title: 'Null'
+          description: Description of the task, as HTML.
+          example: <p>Collect feedback from the design review.</p>
         due_date:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/due_date'
             - type: 'null'
               title: 'Null'
+          description: Date the task is due. Required when `start_date` or `due_time` is set.
+          example: '2026-06-15'
         due_time:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/due_time'
             - type: 'null'
               title: 'Null'
+          description: Time of day the task is due.
+          example: '17:00'
         initial_estimate:
           anyOf:
             - allOf:
@@ -2616,6 +2648,8 @@ components:
               title: Value
             - type: 'null'
               title: 'Null'
+          description: Estimated time for the task, in minutes.
+          example: 480
         private:
           $ref: '#/components/schemas/resource_task/properties/private'
         remaining_time:
@@ -2626,16 +2660,22 @@ components:
               title: Value
             - type: 'null'
               title: 'Null'
+          description: Time still needed to finish the task, in minutes.
+          example: 240
         repeat_on_date:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/repeat_on_date'
             - type: 'null'
               title: 'Null'
+          description: Date a yearly repeat falls on.
+          example: '2026-07-01'
         repeat_on_interval:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/repeat_on_interval'
             - type: 'null'
               title: 'Null'
+          description: Repeat every N periods of the schedule, e.g. `2` with a weekly schedule repeats every two weeks.
+          example: 1
         repeat_on_monthday:
           anyOf:
             - type: 'null'
@@ -2645,6 +2685,8 @@ components:
               items:
                 type: integer
               title: List of integers
+          description: Day of the month a monthly repeat falls on.
+          example: 15
         repeat_on_weekday:
           $ref: '#/components/schemas/resource_task/properties/repeat_on_weekday'
         repeat_schedule_id:
@@ -2652,6 +2694,8 @@ components:
             - $ref: '#/components/schemas/resource_task/properties/repeat_schedule_id'
             - type: 'null'
               title: 'Null'
+          description: How often the task repeats. Send `null` to stop it repeating.
+          example: 2
         skip_reposition:
           $ref: '#/components/schemas/resource_task/properties/skip_reposition'
         start_date:
@@ -2659,17 +2703,27 @@ components:
             - $ref: '#/components/schemas/resource_task/properties/start_date'
             - type: 'null'
               title: 'Null'
+          description: Date work on the task starts. Must be on or before `due_date`.
+          example: '2026-06-10'
         tag_list:
           $ref: '#/components/schemas/resource_task/properties/tag_list'
         title:
           allOf:
             - $ref: '#/components/schemas/resource_task/properties/title'
             - maxLength: 140
+          description: Title of the task.
+          example: Draft Q3 launch plan
         type_id:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/type_id'
             - type: 'null'
               title: 'Null'
+          description: Whether the task is a regular task or a key task.
+          example: 3
+      example:
+        title: Draft Q3 launch plan
+        due_date: '2026-06-15'
+        private: false
   requestBodies:
     task_bulk_delete:
       content:

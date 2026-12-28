@@ -8,6 +8,9 @@ description: |-
   Not to be confused with placeholder people in resource planning — those are `people` records with the `placeholder` attribute.
 x-filters:
   placeholder:
+    query: {}
+    usage_project_id:
+      description: Filter placeholders that are used in tasks or todos belonging to the specified project.
     category:
       description: Filter by placeholder category.
     created_at: {}
@@ -16,9 +19,6 @@ x-filters:
     project_id: {}
     type:
       description: Filter by placeholder type.
-    query: {}
-    usage_project_id:
-      description: Filter placeholders that are used in tasks or todos belonging to the specified project.
 paths:
   /api/v2/placeholders:
     get:
@@ -55,7 +55,7 @@ paths:
       summary: Create a placeholder
       operationId: placeholders-create
       description: |-
-        Creates a placeholder on a template project. Requires `name`, `category`, `type`, `color`, `icon`, and `project_id` — the project must be a template. The `type` determines what the placeholder resolves to when a project is created from the template: a person or a date.
+        Creates a placeholder on a template project. Requires `name`, `category`, `type`, `color`, `icon`, and the `project` relationship — the project must be a template. The `type` determines what the placeholder resolves to when a project is created from the template: a person or a date.
 
         ### Create a person placeholder
 
@@ -68,8 +68,10 @@ paths:
               "category": "project",
               "type": "person",
               "color": "electric",
-              "icon": "icon-cowboy-hat-filled",
-              "project_id": 7388870
+              "icon": "icon-cowboy-hat-filled"
+            },
+            "relationships": {
+              "project": { "data": { "type": "projects", "id": "7388870" } }
             }
           }
         }
@@ -86,8 +88,10 @@ paths:
               "category": "project",
               "type": "date",
               "color": "canary",
-              "icon": "icon-calendar",
-              "project_id": 7388870
+              "icon": "icon-calendar"
+            },
+            "relationships": {
+              "project": { "data": { "type": "projects", "id": "7388870" } }
             }
           }
         }
@@ -790,7 +794,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -835,7 +840,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -940,7 +944,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_placeholder:
       type: object
       title: Placeholder
@@ -1151,9 +1155,15 @@ components:
               id: '7388870'
     _placeholder_relationships:
       type: object
+      description: The template project the placeholder belongs to.
       properties:
         project:
           $ref: '#/components/schemas/_single_linkage'
+      example:
+        project:
+          data:
+            type: projects
+            id: '7388870'
     _single_linkage:
       type: object
       title: Single linkage
@@ -1164,6 +1174,7 @@ components:
         - data
     _placeholder_attributes:
       type: object
+      description: Attributes to change on the placeholder. Only the attributes sent are updated.
       properties:
         category:
           $ref: '#/components/schemas/resource_placeholder/properties/category'
@@ -1175,10 +1186,20 @@ components:
           $ref: '#/components/schemas/resource_placeholder/properties/name'
         type:
           $ref: '#/components/schemas/resource_placeholder/properties/type'
+      example:
+        name: Project Manager
+        color: electric
     _placeholder_create_attributes:
       allOf:
         - $ref: '#/components/schemas/_placeholder_attributes'
         - type: object
+      description: Attributes of the new placeholder. All five are required.
+      example:
+        name: Project Manager
+        category: project
+        type: person
+        color: electric
+        icon: icon-cowboy-hat-filled
     _links:
       type: object
       title: Links
@@ -1197,42 +1218,6 @@ components:
           format: uri
       required:
         - first
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
-    _filter_string:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-            not_eq:
-              type: string
-            gt:
-              type: string
-            lt:
-              type: string
-            gt_eq:
-              type: string
-            lt_eq:
-              type: string
-            contains:
-              type: string
-            not_contain:
-              type: string
-        - type: string
-          title: String
-      title: Filter string
     _filter_id:
       anyOf:
         - type: object
@@ -1299,6 +1284,42 @@ components:
             $ref: '#/components/schemas/_request_id'
           title: List
       title: Filter id
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
+    _filter_string:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+            not_eq:
+              type: string
+            gt:
+              type: string
+            lt:
+              type: string
+            gt_eq:
+              type: string
+            lt_eq:
+              type: string
+            contains:
+              type: string
+            not_contain:
+              type: string
+        - type: string
+          title: String
+      title: Filter string
     _filter_date:
       anyOf:
         - type: object
@@ -1332,11 +1353,11 @@ components:
         application/vnd.api+json:
           schema:
             type: object
-            description: Request body for updating a placeholder.
+            description: JSON:API request envelope for the placeholder update operation.
             properties:
               data:
                 type: object
-                description: The placeholder resource object.
+                description: The resource object being updated. `type` must be `placeholders`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_placeholder_attributes'
@@ -1346,6 +1367,8 @@ components:
                     enum:
                       - placeholders
                     type: string
+                    description: Resource type, always `placeholders`.
+                    example: placeholders
                 required:
                   - type
                 example:
@@ -1380,10 +1403,18 @@ components:
                     allOf:
                       - $ref: '#/components/schemas/_placeholder_relationships'
                       - {}
+                    description: The template project the placeholder belongs to. `project` is required.
+                    example:
+                      project:
+                        data:
+                          type: projects
+                          id: '7388870'
                   type:
                     enum:
                       - placeholders
                     type: string
+                    description: Resource type, always `placeholders`.
+                    example: placeholders
                 required:
                   - type
                   - attributes

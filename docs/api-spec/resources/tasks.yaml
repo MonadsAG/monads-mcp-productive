@@ -43,6 +43,21 @@ description: |-
   For Task dependencies please refer to [TaskDependency endpoint](https://developer.productive.io/taskdependency.html#taskdependency) documentation
 x-filters:
   task:
+    bookable_after: {}
+    bookable_before: {}
+    template_id:
+      description: Filter tasks by the template they were created from.
+    trackable_by_person_id:
+      description: Filter tasks that the specified person is permitted to track time on.
+    booked_time: {}
+    description: {}
+    future_booked_time: {}
+    left_to_schedule_time: {}
+    net_unplanned_time: {}
+    level:
+      description: 'Filter by depth in the subtask tree: 0 for root tasks, 1 for subtasks, 2 for subtasks of a subtask.'
+    root_task_id:
+      description: Filter by root task to get every subtask in its tree at any depth. The root task itself isn't returned.
     tags:
       description: Filter by tag name(s); use null to match tasks with no tags.
     after: {}
@@ -157,21 +172,6 @@ x-filters:
       description: 'Filter by status category: not started (1), started (2), or closed (3).'
     workflow_status_id:
       description: Filter by workflow status ID.
-    bookable_after: {}
-    bookable_before: {}
-    template_id:
-      description: Filter tasks by the template they were created from.
-    trackable_by_person_id:
-      description: Filter tasks that the specified person is permitted to track time on.
-    booked_time: {}
-    description: {}
-    future_booked_time: {}
-    left_to_schedule_time: {}
-    net_unplanned_time: {}
-    level:
-      description: 'Filter by depth in the subtask tree: 0 for root tasks, 1 for subtasks, 2 for subtasks of a subtask.'
-    root_task_id:
-      description: Filter by root task to get every subtask in its tree at any depth. The root task itself isn't returned.
 paths:
   /api/v2/tasks/copy:
     post:
@@ -180,11 +180,11 @@ paths:
       summary: Copies a task
       operationId: tasks-copy-copy
       description: |-
-        Creates a new task by copying a **source task** (`template_id`) into a target project, task list, and workflow status. By default only the task shell is copied; enable the `copy_*` flags to duplicate its details.
+        Creates a new task by copying a **source task** (the `template` relationship) into a target project, task list, and workflow status. By default only the task shell is copied; enable the `copy_*` flags to duplicate its details.
 
-        Required: `title`, `template_id` (the source task), `project_id`, `task_list_id`, `workflow_status_id`, and `private`.
+        Required: `title` and `private` in `attributes`, and the `template` (the source task), `project`, and `workflow_status` relationships.
 
-        Set `parent_task_id` to copy the source as a **subtask** under another task. Set `copy_as_task_template: true` together with `template_description` to save the result as a reusable task template.
+        Set the `parent_task` relationship to copy the source as a **subtask** under another task. Set `copy_as_task_template: true` together with `template_description` to save the result as a reusable task template.
 
         ### Copy flags
 
@@ -200,7 +200,7 @@ paths:
         | `copy_custom_fields` | — | Task custom field values |
         | `copy_as_task_template` | — | Registers the result as a reusable task template |
 
-        `private: true` rejects `copy_open_subtasks`, `copy_closed_subtasks`, and `copy_as_task_template` (`422 task_private_not_allowed`). `copy_as_task_template: true` rejects `copy_task_dependencies` (`422 task_dependencies_not_allowed_on_template`).
+        A private copy cannot be copied as a subtask, copy subtasks (`copy_open_subtasks`, `copy_closed_subtasks`) or be saved as a task template, and a task template cannot copy task dependencies.
 
         ### Minimal copy (shell only)
         ```json
@@ -209,11 +209,33 @@ paths:
             "type": "tasks",
             "attributes": {
               "title": "New empty task from source",
-              "template_id": 5560123,
-              "project_id": 31002,
-              "task_list_id": 7781,
-              "workflow_status_id": 101,
               "private": false
+            },
+            "relationships": {
+              "template": {
+                "data": {
+                  "type": "tasks",
+                  "id": "5560123"
+                }
+              },
+              "project": {
+                "data": {
+                  "type": "projects",
+                  "id": "31002"
+                }
+              },
+              "task_list": {
+                "data": {
+                  "type": "task_lists",
+                  "id": "7781"
+                }
+              },
+              "workflow_status": {
+                "data": {
+                  "type": "workflow_statuses",
+                  "id": "101"
+                }
+              }
             }
           }
         }
@@ -226,10 +248,6 @@ paths:
             "type": "tasks",
             "attributes": {
               "title": "Onboarding checklist — Acme",
-              "template_id": 5560123,
-              "project_id": 31002,
-              "task_list_id": 7781,
-              "workflow_status_id": 101,
               "private": false,
               "copy_assignee": true,
               "copy_date": true,
@@ -244,6 +262,32 @@ paths:
               "copy_open_todos": true,
               "copy_open_subtasks": true,
               "copy_task_dependencies": true
+            },
+            "relationships": {
+              "template": {
+                "data": {
+                  "type": "tasks",
+                  "id": "5560123"
+                }
+              },
+              "project": {
+                "data": {
+                  "type": "projects",
+                  "id": "31002"
+                }
+              },
+              "task_list": {
+                "data": {
+                  "type": "task_lists",
+                  "id": "7781"
+                }
+              },
+              "workflow_status": {
+                "data": {
+                  "type": "workflow_statuses",
+                  "id": "101"
+                }
+              }
             }
           }
         }
@@ -407,8 +451,8 @@ paths:
       operationId: tasks-update
       description: |-
         Updates a task. Only the provided attributes are modified — rename it via `title`, change its workflow status via `workflow_status_id`, reassign via `assignee_id`, toggle `private`, or move it to a different task list via `task_list_id`. 
-        To reorder the task within its task list, use [`PATCH /tasks/{id}/reposition`](#tag/Tasks/operation/tasks-reposition-reposition). 
-        To shift the task and its blocking dependent tasks by working days, use [`PATCH /tasks/{id}/move_dependent`](#tag/Tasks/operation/tasks-move-dependent-move-dependent).
+        To reorder the task within its task list, use [`PATCH /tasks/{id}/reposition`](openapi:operation:tasks-reposition-reposition). 
+        To shift the task and its blocking dependent tasks by working days, use [`PATCH /tasks/{id}/move_dependent`](openapi:operation:tasks-move-dependent-move-dependent).
       parameters:
         - in: path
           name: id
@@ -496,7 +540,7 @@ paths:
 
         Each moved task gets a `Gantt - Move dependent tasks` activity entry for auditability.
 
-        Returns `422` if shifting the dates would conflict with existing time bookings on any of the moved tasks (booking constraints are validated up-front, no partial moves are persisted).
+        If shifting the dates would conflict with existing bookings on any of the moved tasks, nothing is moved.
 
         ```json
         {
@@ -1367,7 +1411,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1396,7 +1441,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1476,6 +1520,7 @@ components:
         - no_project_membership
         - non_finite_number
         - null_bytes_in_params
+        - parent_task_private_not_allowed
         - percentage_service_not_allowed_on_task
         - repeat_on_weekday_invalid
         - repeating_tasks_feature_unavailable
@@ -1536,7 +1581,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_task:
       type: object
       title: Task
@@ -2624,7 +2669,7 @@ components:
             - 3
           type: integer
           title: Type
-          description: 'Task type: regular task, subtask, or milestone.'
+          description: Whether the task is a regular task or a key task.
           example:
             - 123
         updated_at:
@@ -2696,6 +2741,7 @@ components:
         description:
           type: string
           title: Description
+          description: Description of the task, as HTML.
           example: |-
             # Investigate customer report
 
@@ -2768,9 +2814,14 @@ components:
           type: integer
           title: Level
           description: Depth of the task in its subtask tree. A task at level 2 can't have subtasks.
+          example: 1
         root_task:
           title: Root Task
           description: The root task of the subtask tree, if this is a subtask.
+          example:
+            data:
+              type: tasks
+              id: '5560100'
         root_task_id:
           anyOf:
             - type: string
@@ -2780,6 +2831,8 @@ components:
               title: Integer
           title: Root Task
           description: Filter by root task to get every subtask in its tree at any depth. The root task itself isn't returned.
+          example:
+            - 5560100
       example:
         id: '120501'
         type: tasks
@@ -2938,6 +2991,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -3005,6 +3059,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -3017,6 +3072,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -3055,27 +3111,37 @@ components:
       description: Every error `code` the resource abilities and forms return with a 409.
     _task_update_attributes:
       type: object
+      description: Attributes to change on the task. Only the attributes sent are updated.
       properties:
         custom_fields:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/custom_fields'
             - type: 'null'
               title: 'Null'
+          description: Custom field values, keyed by custom field ID.
+          example:
+            '7421': High
         description:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/description'
             - type: 'null'
               title: 'Null'
+          description: Description of the task, as HTML.
+          example: <p>Collect feedback from the design review.</p>
         due_date:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/due_date'
             - type: 'null'
               title: 'Null'
+          description: Date the task is due. Required when `start_date` or `due_time` is set.
+          example: '2026-06-15'
         due_time:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/due_time'
             - type: 'null'
               title: 'Null'
+          description: Time of day the task is due.
+          example: '17:00'
         initial_estimate:
           anyOf:
             - allOf:
@@ -3084,6 +3150,8 @@ components:
               title: Value
             - type: 'null'
               title: 'Null'
+          description: Estimated time for the task, in minutes.
+          example: 480
         private:
           $ref: '#/components/schemas/resource_task/properties/private'
         remaining_time:
@@ -3094,16 +3162,22 @@ components:
               title: Value
             - type: 'null'
               title: 'Null'
+          description: Time still needed to finish the task, in minutes.
+          example: 240
         repeat_on_date:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/repeat_on_date'
             - type: 'null'
               title: 'Null'
+          description: Date a yearly repeat falls on.
+          example: '2026-07-01'
         repeat_on_interval:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/repeat_on_interval'
             - type: 'null'
               title: 'Null'
+          description: Repeat every N periods of the schedule, e.g. `2` with a weekly schedule repeats every two weeks.
+          example: 1
         repeat_on_monthday:
           anyOf:
             - type: 'null'
@@ -3113,6 +3187,8 @@ components:
               items:
                 type: integer
               title: List of integers
+          description: Day of the month a monthly repeat falls on.
+          example: 15
         repeat_on_weekday:
           $ref: '#/components/schemas/resource_task/properties/repeat_on_weekday'
         repeat_schedule_id:
@@ -3120,6 +3196,8 @@ components:
             - $ref: '#/components/schemas/resource_task/properties/repeat_schedule_id'
             - type: 'null'
               title: 'Null'
+          description: How often the task repeats. Send `null` to stop it repeating.
+          example: 2
         skip_reposition:
           $ref: '#/components/schemas/resource_task/properties/skip_reposition'
         start_date:
@@ -3127,19 +3205,30 @@ components:
             - $ref: '#/components/schemas/resource_task/properties/start_date'
             - type: 'null'
               title: 'Null'
+          description: Date work on the task starts. Must be on or before `due_date`.
+          example: '2026-06-10'
         tag_list:
           $ref: '#/components/schemas/resource_task/properties/tag_list'
         title:
           allOf:
             - $ref: '#/components/schemas/resource_task/properties/title'
             - maxLength: 140
+          description: Title of the task.
+          example: Draft Q3 launch plan
         type_id:
           anyOf:
             - $ref: '#/components/schemas/resource_task/properties/type_id'
             - type: 'null'
               title: 'Null'
+          description: Whether the task is a regular task or a key task.
+          example: 3
+      example:
+        title: Draft Q3 launch plan
+        due_date: '2026-06-15'
+        private: false
     _task_update_relationships:
       type: object
+      description: Relationships to change on the task. Send `null` to clear a nullable one.
       properties:
         service:
           $ref: '#/components/schemas/_single_linkage_nullable'
@@ -3157,6 +3246,15 @@ components:
           $ref: '#/components/schemas/_single_linkage_nullable'
         project:
           $ref: '#/components/schemas/_single_linkage'
+      example:
+        task_list:
+          data:
+            type: task_lists
+            id: '7781'
+        assignee:
+          data:
+            type: people
+            id: '5634'
     _single_linkage:
       type: object
       title: Single linkage
@@ -3295,64 +3393,98 @@ components:
       pattern: ^[0-9]+(,[0-9]+)+$
     _task_copy_attributes:
       type: object
+      description: 'Attributes of the task copy: its `title` and `private`, the `copy_*` flags, and the task template modifiers. Every `copy_*` flag defaults to `false`.'
       properties:
         copy_as_task_template:
           type: boolean
-          description: When true, registers the copied task as a reusable task template.
+          description: When `true`, the copy is saved as a reusable task template. Requires the permission to manage projects.
+          example: true
         copy_assignee:
           type: boolean
-          description: Copy the assignee.
+          description: Copies the assignee.
+          example: true
         copy_attachments:
           type: boolean
-          description: Copy the attachments.
+          description: Copies the attachments.
+          example: true
         copy_closed_subtasks:
           type: boolean
-          description: Copy the closed subtasks.
+          description: Copies the closed subtasks; the same `copy_*` flags apply to them.
+          example: true
         copy_closed_todos:
           type: boolean
-          description: Copy the closed todos.
+          description: Copies the closed todos.
+          example: true
         copy_comments:
           type: boolean
-          description: Copy the comments.
+          description: Copies the comments.
+          example: true
         copy_custom_fields:
           type: boolean
-          description: Copy the custom field values.
+          description: Copies the custom field values.
+          example: true
         copy_date:
           type: boolean
-          description: Copy the due and start dates.
+          description: Copies the start and due dates.
+          example: true
         copy_description:
           type: boolean
-          description: Copy the description.
+          description: Copies the description.
+          example: true
         copy_estimate:
           type: boolean
-          description: Copy the estimates.
+          description: Copies the estimates.
+          example: true
         copy_open_subtasks:
           type: boolean
-          description: Copy the open subtasks.
+          description: Copies the open subtasks; the same `copy_*` flags apply to them.
+          example: true
         copy_open_todos:
           type: boolean
-          description: Copy the open todos.
+          description: Copies the open todos.
+          example: true
         copy_repeat:
           type: boolean
-          description: Copy the repeat schedule.
+          description: Copies the repeat schedule.
+          example: true
         copy_subscribers:
           type: boolean
-          description: Copy the subscribers.
+          description: Copies the subscribers.
+          example: true
         copy_tags:
           type: boolean
-          description: Copy the tags.
+          description: Copies the tags.
+          example: true
         copy_task_dependencies:
           type: boolean
-          description: Copy the task dependencies.
+          description: Copies the blocking, waiting-on and linked dependencies. Not allowed with `copy_as_task_template`.
+          example: true
         private:
           $ref: '#/components/schemas/resource_task/properties/private'
         template_description:
           type: string
-          description: Description for the new task template. Used together with copy_as_task_template.
+          description: Description of the task template. Used with `copy_as_task_template`.
+          example: Standard intake checklist for new clients.
         title:
           $ref: '#/components/schemas/resource_task/properties/title'
       required:
         - title
+      example:
+        title: Onboarding checklist — Acme
+        private: false
+        copy_assignee: true
+        copy_date: true
+        copy_repeat: true
+        copy_estimate: true
+        copy_description: true
+        copy_tags: true
+        copy_subscribers: true
+        copy_attachments: true
+        copy_comments: true
+        copy_custom_fields: true
+        copy_open_todos: true
+        copy_open_subtasks: true
+        copy_task_dependencies: true
   requestBodies:
     task_reposition:
       content:
@@ -3395,6 +3527,8 @@ components:
                     enum:
                       - tasks
                     type: string
+                    description: Resource type, always `tasks`.
+                    example: tasks
                 required:
                   - type
                 example:
@@ -3443,6 +3577,8 @@ components:
                     enum:
                       - tasks
                     type: string
+                    description: Resource type, always `tasks`.
+                    example: tasks
                 required:
                   - type
                   - attributes
@@ -3460,17 +3596,17 @@ components:
                   days_count: 5
                   skip_root_task: false
       required: true
-      description: Request body for shifting a task and its blocking-dependent tasks by a number of working days. See [`PATCH /tasks/{id}/move_dependent`](#tag/Tasks/operation/tasks-move-dependent-move-dependent) for the full semantics.
+      description: Request body for shifting a task and its blocking-dependent tasks by a number of working days. See [`PATCH /tasks/{id}/move_dependent`](openapi:operation:tasks-move-dependent-move-dependent) for the full semantics.
     task_update:
       content:
         application/vnd.api+json:
           schema:
             type: object
-            description: Single task record in JSON:API format.
+            description: JSON:API request envelope for the task update operation.
             properties:
               data:
                 type: object
-                description: A task resource object.
+                description: The resource object being updated. `type` must be `tasks`.
                 properties:
                   relationships:
                     $ref: '#/components/schemas/_task_update_relationships'
@@ -3478,6 +3614,8 @@ components:
                     enum:
                       - tasks
                     type: string
+                    description: Resource type, always `tasks`.
+                    example: tasks
                   attributes:
                     $ref: '#/components/schemas/_task_update_attributes'
                 required:
@@ -3493,7 +3631,7 @@ components:
                 type: tasks
                 attributes:
                   title: New title
-      description: Request body for creating or updating a task.
+      description: Request body for updating a task. Only the attributes and relationships sent are changed.
     task:
       content:
         application/vnd.api+json:
@@ -3579,16 +3717,17 @@ components:
         application/vnd.api+json:
           schema:
             type: object
-            description: Single task record in JSON:API format.
+            description: JSON:API request envelope for the task copy operation.
             properties:
               data:
                 type: object
-                description: A task resource object.
+                description: The resource object being created. `type` must be `tasks`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_task_copy_attributes'
                   relationships:
                     type: object
+                    description: The source task and where the copy goes. `template`, `project` and `workflow_status` are required.
                     properties:
                       parent_task:
                         $ref: '#/components/schemas/_single_linkage'
@@ -3604,10 +3743,29 @@ components:
                       - template
                       - project
                       - workflow_status
+                    example:
+                      template:
+                        data:
+                          type: tasks
+                          id: '123456'
+                      project:
+                        data:
+                          type: projects
+                          id: '999'
+                      task_list:
+                        data:
+                          type: task_lists
+                          id: '4242'
+                      workflow_status:
+                        data:
+                          type: workflow_statuses
+                          id: '1'
                   type:
                     enum:
                       - tasks
                     type: string
+                    description: Resource type, always `tasks`.
+                    example: tasks
                 required:
                   - type
                   - attributes
@@ -3616,15 +3774,28 @@ components:
                   type: tasks
                   attributes:
                     title: 'Copy of: Triage incoming support ticket'
-                    template_id: 123456
-                    project_id: 999
-                    task_list_id: 4242
-                    workflow_status_id: 1
                     private: false
                     copy_assignee: true
                     copy_description: true
                     copy_open_todos: true
                     copy_date: true
+                  relationships:
+                    template:
+                      data:
+                        type: tasks
+                        id: '123456'
+                    project:
+                      data:
+                        type: projects
+                        id: '999'
+                    task_list:
+                      data:
+                        type: task_lists
+                        id: '4242'
+                    workflow_status:
+                      data:
+                        type: workflow_statuses
+                        id: '1'
             required:
               - data
             example:
@@ -3632,26 +3803,42 @@ components:
                 type: tasks
                 attributes:
                   title: 'Copy of: Triage incoming support ticket'
-                  template_id: 123456
-                  project_id: 999
-                  task_list_id: 4242
-                  workflow_status_id: 1
                   private: false
                   copy_assignee: true
                   copy_description: true
                   copy_open_todos: true
                   copy_date: true
+                relationships:
+                  template:
+                    data:
+                      type: tasks
+                      id: '123456'
+                  project:
+                    data:
+                      type: projects
+                      id: '999'
+                  task_list:
+                    data:
+                      type: task_lists
+                      id: '4242'
+                  workflow_status:
+                    data:
+                      type: workflow_statuses
+                      id: '1'
         application/vnd.api+json; ext=bulk:
           schema:
             type: object
+            description: Request body for copying several tasks in one request.
             properties:
               data:
                 type: array
                 items:
                   type: object
+                  description: A task copy, with the same attributes and relationships as a single copy.
                   properties:
                     relationships:
                       type: object
+                      description: The source task and where the copy goes. `template`, `project` and `workflow_status` are required.
                       properties:
                         parent_task:
                           $ref: '#/components/schemas/_single_linkage'
@@ -3667,22 +3854,165 @@ components:
                         - template
                         - project
                         - workflow_status
+                      example:
+                        template:
+                          data:
+                            type: tasks
+                            id: '123456'
+                        project:
+                          data:
+                            type: projects
+                            id: '999'
+                        task_list:
+                          data:
+                            type: task_lists
+                            id: '4242'
+                        workflow_status:
+                          data:
+                            type: workflow_statuses
+                            id: '1'
                     attributes:
                       $ref: '#/components/schemas/_task_copy_attributes'
                     type:
                       enum:
                         - tasks
                       type: string
+                      description: Resource type, always `tasks`.
+                      example: tasks
                   required:
                     - type
                     - attributes
                     - relationships
+                  example:
+                    type: tasks
+                    attributes:
+                      title: 'Copy of: Triage incoming support ticket'
+                      private: false
+                      copy_assignee: true
+                      copy_description: true
+                      copy_open_todos: true
+                      copy_date: true
+                    relationships:
+                      template:
+                        data:
+                          type: tasks
+                          id: '123456'
+                      project:
+                        data:
+                          type: projects
+                          id: '999'
+                      task_list:
+                        data:
+                          type: task_lists
+                          id: '4242'
+                      workflow_status:
+                        data:
+                          type: workflow_statuses
+                          id: '1'
                 maxItems: 100
                 minItems: 1
+                description: Array of task copies, up to 100.
+                example:
+                  - type: tasks
+                    attributes:
+                      title: 'Copy of: Triage incoming support ticket'
+                      private: false
+                      copy_assignee: true
+                      copy_description: true
+                      copy_open_todos: true
+                      copy_date: true
+                    relationships:
+                      template:
+                        data:
+                          type: tasks
+                          id: '123456'
+                      project:
+                        data:
+                          type: projects
+                          id: '999'
+                      task_list:
+                        data:
+                          type: task_lists
+                          id: '4242'
+                      workflow_status:
+                        data:
+                          type: workflow_statuses
+                          id: '1'
+                  - type: tasks
+                    attributes:
+                      title: 'Copy of: Prepare release notes'
+                      private: false
+                      copy_description: true
+                    relationships:
+                      template:
+                        data:
+                          type: tasks
+                          id: '123457'
+                      project:
+                        data:
+                          type: projects
+                          id: '999'
+                      task_list:
+                        data:
+                          type: task_lists
+                          id: '4242'
+                      workflow_status:
+                        data:
+                          type: workflow_statuses
+                          id: '1'
             required:
               - data
+            example:
+              data:
+                - type: tasks
+                  attributes:
+                    title: 'Copy of: Triage incoming support ticket'
+                    private: false
+                    copy_assignee: true
+                    copy_description: true
+                    copy_open_todos: true
+                    copy_date: true
+                  relationships:
+                    template:
+                      data:
+                        type: tasks
+                        id: '123456'
+                    project:
+                      data:
+                        type: projects
+                        id: '999'
+                    task_list:
+                      data:
+                        type: task_lists
+                        id: '4242'
+                    workflow_status:
+                      data:
+                        type: workflow_statuses
+                        id: '1'
+                - type: tasks
+                  attributes:
+                    title: 'Copy of: Prepare release notes'
+                    private: false
+                    copy_description: true
+                  relationships:
+                    template:
+                      data:
+                        type: tasks
+                        id: '123457'
+                    project:
+                      data:
+                        type: projects
+                        id: '999'
+                    task_list:
+                      data:
+                        type: task_lists
+                        id: '4242'
+                    workflow_status:
+                      data:
+                        type: workflow_statuses
+                        id: '1'
       required: true
-      description: 'Request body for copying a task — pass the source `template_id` and target placement (`project_id`, `task_list_id`, `workflow_status_id`). Optionally set `parent_task_id` to copy as a subtask, or `copy_as_task_template: true` + `template_description` to register the result as a reusable task template.'
+      description: 'Request body for copying a task — pass the source task in the `template` relationship and the target placement in `project`, `task_list`, and `workflow_status`. Optionally set the `parent_task` relationship to copy as a subtask, or `copy_as_task_template: true` + `template_description` to register the result as a reusable task template.'
   parameters:
     fields:
       in: query

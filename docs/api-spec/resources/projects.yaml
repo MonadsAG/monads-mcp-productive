@@ -8,6 +8,10 @@ description: |-
   > Note: For archived projects, only the `name` and `project_manager_id` attributes can be updated. All other attributes will be ignored during update operations.
 x-filters:
   project:
+    parent_company_id:
+      description: Filter by the parent company of the project's company.
+    archived_at: {}
+    subsidiary_id: {}
     budget_id:
       description: Filter by the associated budget (deal).
     company_id:
@@ -68,10 +72,6 @@ x-filters:
       description: Filter by total worked time across open budgets only (in minutes).
     workflow_id:
       description: Filter by the project's task workflow.
-    parent_company_id:
-      description: Filter by the parent company of the project's company.
-    archived_at: {}
-    subsidiary_id: {}
 paths:
   /api/v2/projects/{id}/apply_navigation_tabs:
     patch:
@@ -87,8 +87,10 @@ paths:
           "data": {
             "type": "projects",
             "attributes": {
-              "template_id": 123456,
               "keep_existing_tabs": false
+            },
+            "relationships": {
+              "template": { "data": { "type": "projects", "id": "123456" } }
             }
           }
         }
@@ -132,7 +134,7 @@ paths:
       tags:
         - Projects
       summary: Archives a project
-      description: Archives a project, hiding it from active project lists. Archiving also pauses the project's recurring budgets, marks its open budgets as delivered, and removes future bookings; tasks and logged time are not affected. Reverse it with [restore](#tag/Projects/operation/projects-restore-restore).
+      description: Archives a project, hiding it from active project lists. Archiving also pauses the project's recurring budgets, marks its open budgets as delivered, and removes future bookings; tasks and logged time are not affected. Reverse it with [restore](openapi:operation:projects-restore-restore).
       operationId: projects-archive-archive
       parameters:
         - in: path
@@ -176,8 +178,10 @@ paths:
           "data": {
             "type": "projects",
             "attributes": {
-              "workflow_id": 75,
               "map": { "101": 201, "102": 202 }
+            },
+            "relationships": {
+              "workflow": { "data": { "type": "workflows", "id": "75" } }
             }
           }
         }
@@ -225,6 +229,8 @@ paths:
       description: |-
         Creates a new project by copying an existing **source project**. Use `copy_as_template: true` to mark the result as a project template.
 
+        Required: `name` and `project_type_id` in `attributes`, and the `template` relationship (the source project); `company` is required unless the project is internal.
+
         ### Copy flags
 
         All `copy_*` flags default to `false`. A flag with a prerequisite requires the listed parent flag(s) to also be enabled.
@@ -243,6 +249,7 @@ paths:
         | `copy_surveys` | — | Copies the source project's forms that you can see, with their fields, sharing and automations, but without responses. Fields linked to custom fields are skipped unless `copy_custom_fields` is also enabled |
         | `copy_custom_fields`, `copy_dashboards`, `copy_budgets` | — | Independent |
         | `copy_automations` | — | Copies the source project's automations (multi-project automations are skipped) |
+        | `copy_project_milestones` | — | Ignored when copying as a template or from a template |
         | `copy_deals` | — | Forced to `false` for internal project types |
         | `copy_as_template` | — | Marks the result as a template (creates a linked `Template` record) |
 
@@ -256,11 +263,8 @@ paths:
             "type": "projects",
             "attributes": {
               "name": "Q4 marketing campaign template",
-              "template_id": 123456,
               "project_type_id": 2,
-              "project_manager_id": 42,
               "project_color_id": 5,
-              "company_id": 999,
               "copy_as_template": true,
               "copy_memberships": true, // sharing
               "copy_folders": true,
@@ -287,6 +291,11 @@ paths:
               "copy_notes": true, // docs
               "copy_surveys": true, // forms
               "copy_task_templates": true
+            },
+            "relationships": {
+              "template": { "data": { "type": "projects", "id": "123456" } },
+              "company": { "data": { "type": "companies", "id": "999" } },
+              "project_manager": { "data": { "type": "people", "id": "42" } }
             }
           }
         }
@@ -302,9 +311,7 @@ paths:
             "type": "projects",
             "attributes": {
               "name": "Q4 marketing campaign — Acme",
-              "template_id": 123456,
               "project_type_id": 2,
-              "company_id": 999,
               "copy_folders": true,
               "copy_task_lists": true,
               "copy_open_tasks": true,
@@ -318,6 +325,10 @@ paths:
               "copy_custom_fields": true,
               "copy_views": true,
               "copy_dashboards": true
+            },
+            "relationships": {
+              "template": { "data": { "type": "projects", "id": "123456" } },
+              "company": { "data": { "type": "companies", "id": "999" } }
             }
           }
         }
@@ -333,8 +344,10 @@ paths:
             "type": "projects",
             "attributes": {
               "name": "New empty internal project from source",
-              "template_id": 123456,
               "project_type_id": 1
+            },
+            "relationships": {
+              "template": { "data": { "type": "projects", "id": "123456" } }
             }
           }
         }
@@ -418,7 +431,7 @@ paths:
         }
         ```
 
-        To duplicate an existing project or create one from a template, use [`/projects/copy`](#tag/Projects/operation/projects-copy-copy) instead.
+        To duplicate an existing project or create one from a template, use [`/projects/copy`](openapi:operation:projects-copy-copy) instead.
       parameters:
         - $ref: '#/components/parameters/include_project'
       requestBody:
@@ -483,7 +496,7 @@ paths:
         - Projects
       summary: Update a project
       operationId: projects-update
-      description: Updates a project. Only the attributes you include are modified — everything else is left unchanged. To change the project's workflow, use [change_workflow](#tag/Projects/operation/projects-change_workflow-change_workflow) instead of this endpoint.
+      description: Updates a project. Only the attributes you include are modified — everything else is left unchanged. To change the project's workflow, use [change_workflow](openapi:operation:projects-change_workflow-change_workflow) instead of this endpoint.
       parameters:
         - in: path
           name: id
@@ -1382,7 +1395,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1440,7 +1454,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_project:
       type: object
       title: Project
@@ -1454,7 +1468,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             created_at:
-              $ref: '#/components/schemas/resource_project/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_project/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             custom_fields:
               anyOf:
                 - $ref: '#/components/schemas/resource_project/properties/custom_fields'
@@ -1505,7 +1522,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             name:
-              $ref: '#/components/schemas/resource_project/properties/name'
+              anyOf:
+                - $ref: '#/components/schemas/resource_project/properties/name'
+                - type: 'null'
+                  title: 'Null'
             number:
               anyOf:
                 - $ref: '#/components/schemas/resource_project/properties/number'
@@ -1683,8 +1703,6 @@ components:
       title: Project Resource
       description: A workspace for tasks, documents, surveys, and budgets. Projects can be billable (client work) or internal (overhead), and provide the organizational structure for team collaboration.
       properties:
-        import:
-          title: Import
         archived_at:
           type: string
           title: Archived At
@@ -2031,9 +2049,36 @@ components:
           title: Export Error
           properties:
             detail:
-              type: string
+              type:
+                - string
+                - 'null'
             title:
-              type: string
+              type:
+                - string
+                - 'null'
+            affected_elements:
+              type: array
+              items:
+                anyOf:
+                  - type: string
+                  - type: object
+                    properties:
+                      name:
+                        type: string
+                      reason:
+                        type: string
+            code:
+              type:
+                - string
+                - 'null'
+            help_url:
+              type:
+                - string
+                - 'null'
+            request_id:
+              type:
+                - string
+                - number
         export_id:
           type: string
           title: Export
@@ -2067,6 +2112,8 @@ components:
                 id: '42'
         memberships:
           title: Memberships
+        import:
+          title: Import
       example:
         id: '6899'
         type: projects
@@ -2128,6 +2175,7 @@ components:
         - project_source_mismatch
         - projects_export_not_enabled
         - required_custom_field
+        - revenue_distribution_over_distributed
         - role_bill_rate_setting_disabled
         - sharing_required
         - task_lists_required
@@ -2161,7 +2209,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -2241,6 +2288,7 @@ components:
         - data
     _project_update_attributes:
       type: object
+      description: Attributes to change on the project. Only the attributes sent are updated.
       properties:
         custom_fields:
           $ref: '#/components/schemas/resource_project/properties/custom_fields'
@@ -2250,6 +2298,8 @@ components:
           allOf:
             - $ref: '#/components/schemas/resource_project/properties/name'
             - maxLength: 255
+          description: Name of the project.
+          example: Q4 marketing campaign — Acme
         page_custom_fields_ids:
           $ref: '#/components/schemas/resource_project/properties/page_custom_fields_ids'
         page_custom_fields_positions:
@@ -2266,6 +2316,9 @@ components:
           $ref: '#/components/schemas/resource_project/properties/task_custom_fields_ids'
         task_custom_fields_positions:
           $ref: '#/components/schemas/resource_project/properties/task_custom_fields_positions'
+      example:
+        name: Q4 marketing campaign — Acme
+        project_color_id: 5
     _request_id:
       anyOf:
         - type: string
@@ -2339,77 +2392,147 @@ components:
       pattern: ^[0-9]+(,[0-9]+)+$
     _project_copy_attributes:
       type: object
+      description: Attributes of the new project and the `copy_*` flags. `name` and `project_type_id` are required; every `copy_*` flag defaults to `false`.
       properties:
         copy_as_template:
           type: boolean
+          description: When `true`, the new project is saved as a project template.
+          example: true
         copy_assignees:
           type: boolean
+          description: Copies the assignees of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`, and `copy_memberships`.
+          example: true
         copy_automations:
           type: boolean
+          description: Copies the source project's automations, except multi-project automations.
+          example: true
         copy_budgets:
           type: boolean
+          description: Copies the source project's budgets. Requires the permission to manage budgets when the source has budgets.
+          example: true
         copy_closed_tasks:
           type: boolean
+          description: Copies the closed tasks of the copied task lists. Requires `copy_task_lists`.
+          example: true
         copy_custom_fields:
           type: boolean
+          description: Copies the custom fields enabled on the source project and their values.
+          example: true
         copy_dashboards:
           type: boolean
+          description: Copies the source project's dashboards.
+          example: true
         copy_date:
           type: boolean
+          description: Copies the start and due dates of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_deals:
           type: boolean
+          description: Copies the source project's deals. Ignored for internal projects. Requires the permission to manage deals when the source has deals.
+          example: true
         copy_estimate:
           type: boolean
+          description: Copies the estimates of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_folders:
           type: boolean
+          description: Copies the source project's folders.
+          example: true
         copy_memberships:
           type: boolean
+          description: Copies the source project's members.
+          example: true
         copy_notes:
           type: boolean
+          description: Copies the source project's docs that you can see.
+          example: true
         copy_open_tasks:
           type: boolean
+          description: Copies the open tasks of the copied task lists. Requires `copy_task_lists`.
+          example: true
         copy_project_milestones:
           type: boolean
+          description: Copies the source project's milestones. Ignored when copying as a template or from a template.
+          example: true
         copy_repeat:
           type: boolean
+          description: Copies the repeat schedules of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_surveys:
           type: boolean
+          description: Copies the source project's forms that you can see, without their responses.
+          example: true
         copy_tags:
           type: boolean
+          description: Copies the tags of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_attachments:
           type: boolean
+          description: Copies the attachments of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_closed_subtasks:
           type: boolean
+          description: Copies the closed subtasks of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_closed_todos:
           type: boolean
+          description: Copies the closed todos of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_comments:
           type: boolean
+          description: Copies the comments on the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_dependencies:
           type: boolean
+          description: Copies the blocking, waiting-on and linked dependencies of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_description:
           type: boolean
+          description: Copies the descriptions of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_lists:
           type: boolean
+          description: Copies the task lists of the copied folders. Requires `copy_folders`.
+          example: true
         copy_task_open_subtasks:
           type: boolean
+          description: Copies the open subtasks of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_open_todos:
           type: boolean
+          description: Copies the open todos of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_subscribers:
           type: boolean
+          description: Copies the subscribers of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`, and `copy_memberships`.
+          example: true
         copy_task_templates:
           type: boolean
+          description: Copies the source project's task templates. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_views:
           type: boolean
+          description: Copies the source project's views (its tabs), keeping their order.
+          example: true
         custom_fields:
           type: object
+          description: Custom field values of the new project, keyed by custom field ID.
+          example:
+            '7421': High
         description:
           $ref: '#/components/schemas/resource_project/properties/description'
         name:
           allOf:
             - $ref: '#/components/schemas/resource_project/properties/name'
             - maxLength: 255
+          description: Name of the new project.
+          example: Q4 marketing campaign — Acme
         placeholder_map:
           type: object
+          description: 'Values for the source project''s placeholders, keyed by placeholder ID: a person ID for a person placeholder, a date for a date placeholder.'
+          example:
+            '812': '5634'
+            '813': '2026-07-01'
         project_color_id:
           $ref: '#/components/schemas/_request_id'
         project_type_id:
@@ -2422,15 +2545,34 @@ components:
       required:
         - name
         - project_type_id
+      example:
+        name: Q4 marketing campaign — Acme
+        project_type_id: 2
+        copy_folders: true
+        copy_task_lists: true
+        copy_open_tasks: true
+        copy_task_description: true
+        copy_memberships: true
+        copy_assignees: true
+        copy_views: true
     _project_change_workflow_attributes:
       type: object
+      description: The status mapping.
       properties:
         map:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/_request_id'
+          description: Maps each status of the current workflow to a status of the new one, by ID. Must cover every status of the current workflow.
+          example:
+            '101': 201
+            '102': 202
       required:
         - map
+      example:
+        map:
+          '101': 201
+          '102': 202
     error_code_conflict:
       enum:
         - absence_in_past
@@ -2527,6 +2669,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -2594,6 +2737,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -2606,6 +2750,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -2648,9 +2793,11 @@ components:
         application/vnd.api+json:
           schema:
             type: object
+            description: JSON:API request envelope for the project update operation.
             properties:
               data:
                 type: object
+                description: The resource object being updated. `type` must be `projects`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_project_update_attributes'
@@ -2660,11 +2807,35 @@ components:
                     enum:
                       - projects
                     type: string
+                    description: Resource type, always `projects`.
+                    example: projects
                 required:
                   - type
+                example:
+                  type: projects
+                  attributes:
+                    name: Q4 marketing campaign — Acme
+                    project_color_id: 5
+                  relationships:
+                    project_manager:
+                      data:
+                        type: people
+                        id: '42'
             required:
               - data
+            example:
+              data:
+                type: projects
+                attributes:
+                  name: Q4 marketing campaign — Acme
+                  project_color_id: 5
+                relationships:
+                  project_manager:
+                    data:
+                      type: people
+                      id: '42'
       required: true
+      description: Request body for updating a project. Only the attributes and relationships sent are changed.
     project:
       content:
         application/vnd.api+json:
@@ -2731,6 +2902,7 @@ components:
                     $ref: '#/components/schemas/_project_copy_attributes'
                   relationships:
                     type: object
+                    description: The source project, and the client company and project manager of the new project. `template` is required.
                     properties:
                       company:
                         $ref: '#/components/schemas/_single_linkage_nullable'
@@ -2740,10 +2912,25 @@ components:
                         $ref: '#/components/schemas/_single_linkage'
                     required:
                       - template
+                    example:
+                      template:
+                        data:
+                          type: projects
+                          id: '123456'
+                      company:
+                        data:
+                          type: companies
+                          id: '999'
+                      project_manager:
+                        data:
+                          type: people
+                          id: '42'
                   type:
                     enum:
                       - projects
                     type: string
+                    description: Resource type, always `projects`.
+                    example: projects
                 required:
                   - type
                   - attributes
@@ -2822,15 +3009,17 @@ components:
                   copy_surveys: true
                   copy_task_templates: true
       required: true
-      description: 'Request body for copying an existing project. Required attributes: `name`, `template_id`, `project_type_id`. Optional attributes control destination metadata and granular copy behavior — see the operation description for the full copy-flag prerequisite tree.'
+      description: Request body for copying a project — pass the source project in the `template` relationship, and the client in `company` unless the project is internal. See the operation description for the `copy_*` flags.
     project_change_workflow:
       content:
         application/vnd.api+json:
           schema:
             type: object
+            description: JSON:API request envelope for the change workflow operation.
             properties:
               data:
                 type: object
+                description: The resource object being updated. `type` must be `projects`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_project_change_workflow_attributes'
@@ -2838,14 +3027,23 @@ components:
                     enum:
                       - projects
                     type: string
+                    description: Resource type, always `projects`.
                     example: projects
                   relationships:
                     type: object
+                    description: The workflow to switch to. `workflow` is required.
                     properties:
                       workflow:
                         $ref: '#/components/schemas/_single_linkage'
+                      subsidiary:
+                        $ref: '#/components/schemas/_single_linkage_nullable'
                     required:
                       - workflow
+                    example:
+                      workflow:
+                        data:
+                          type: workflows
+                          id: '75'
                 required:
                   - type
                   - attributes
@@ -2876,12 +3074,15 @@ components:
         application/vnd.api+json:
           schema:
             type: object
+            description: JSON:API request envelope for the apply navigation tabs operation.
             properties:
               data:
                 type: object
+                description: The resource object being updated. `type` must be `projects`.
                 properties:
                   attributes:
                     type: object
+                    description: Whether to keep the project's current tabs.
                     properties:
                       keep_existing_tabs:
                         type: boolean
@@ -2896,14 +3097,21 @@ components:
                     enum:
                       - projects
                     type: string
+                    description: Resource type, always `projects`.
                     example: projects
                   relationships:
                     type: object
+                    description: The project template to take the tabs from. `template` is required.
                     properties:
                       template:
                         $ref: '#/components/schemas/_single_linkage'
                     required:
                       - template
+                    example:
+                      template:
+                        data:
+                          type: projects
+                          id: '123456'
                 required:
                   - type
                   - attributes

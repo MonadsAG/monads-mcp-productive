@@ -185,7 +185,7 @@ paths:
         - Todos
       summary: Update a todo
       operationId: todos-update
-      description: Updates a todo. Only the provided attributes are modified — typically to toggle `closed`, change the `assignee_id`, or adjust the `description` or `due_date`.
+      description: Updates a todo. Only the provided attributes are modified — typically to toggle `closed`, change the `assignee`, or adjust the `description` or `due_date`.
       parameters:
         - in: path
           name: id
@@ -827,7 +827,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -871,7 +872,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -976,7 +976,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_todo:
       type: object
       title: Todo
@@ -1208,6 +1208,7 @@ components:
           type: string
           title: Description
           description: Text of the todo — the content of the checklist item.
+          example: Send the signed contract
       example:
         id: '24747'
         type: todos
@@ -1242,6 +1243,7 @@ components:
           $ref: '#/components/schemas/_single_linkage_nullable'
     _todo_update_attributes:
       type: object
+      description: Attributes to change on the todo. Only the attributes sent are updated.
       properties:
         closed:
           $ref: '#/components/schemas/resource_todo/properties/closed'
@@ -1252,6 +1254,8 @@ components:
             - $ref: '#/components/schemas/resource_todo/properties/due_date'
             - type: 'null'
               title: 'Null'
+          description: Date the todo is due. Required when `due_time` is set.
+          example: '2026-06-15'
         due_time:
           anyOf:
             - type: string
@@ -1259,6 +1263,8 @@ components:
               pattern: ^\d{2}:\d{2}$
             - type: 'null'
               title: 'Null'
+          description: Time of day the todo is due, as `HH:MM`.
+          example: '17:00'
         position:
           anyOf:
             - type: integer
@@ -1266,6 +1272,11 @@ components:
               maximum: 2147483647
             - type: 'null'
               title: 'Null'
+          description: Sort position of the todo in its list.
+          example: 3
+      example:
+        description: Send the signed contract
+        closed: true
     _todo_create_attributes:
       type: object
       properties:
@@ -1330,11 +1341,11 @@ components:
         application/vnd.api+json:
           schema:
             type: object
-            description: Request body for creating or updating a todo.
+            description: JSON:API request envelope for the todo update operation.
             properties:
               data:
                 type: object
-                description: The JSON:API data object containing the todo resource attributes and relationships.
+                description: The resource object being updated. `type` must be `todos`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_todo_update_attributes'
@@ -1344,6 +1355,8 @@ components:
                     enum:
                       - todos
                     type: string
+                    description: Resource type, always `todos`.
+                    example: todos
                 required:
                   - type
                 example:
@@ -1358,7 +1371,7 @@ components:
                 attributes:
                   closed: true
       required: true
-      description: Request body for creating or updating a todo (checklist item). Specify the description, parent resource (task or deal), optional assignee, due date, due time, and position. Set closed_at to mark as complete.
+      description: Request body for updating a todo. Only the attributes and relationships sent are changed.
     todo:
       content:
         application/vnd.api+json:

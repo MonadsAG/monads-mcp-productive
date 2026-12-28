@@ -419,7 +419,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -448,7 +449,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -571,7 +571,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_company_report:
       type: object
       title: Company report
@@ -736,6 +736,47 @@ components:
       title: Company report Resource
       description: An aggregated company report row grouping client companies by configurable dimensions with revenue, invoicing, and relationship metrics.
       properties:
+        exclude_company_and_children:
+          type: integer
+          title: Exclude Company And Children
+          description: When true, excludes this company and all its subsidiaries from results when filtering by parent company.
+          example:
+            eq: value
+        has_parent_company:
+          type: boolean
+          title: Has Parent Company
+          description: When true, this company has a parent company in the hierarchy.
+          example:
+            eq: value
+        parent_company:
+          title: Parent Company
+          description: The parent company of this company in the hierarchy.
+          example:
+            eq: value
+        parent_company_id:
+          type: integer
+          title: Parent Company
+          description: ID of the parent company in the organizational hierarchy.
+          example:
+            - 123
+        parent_company_report:
+          title: Parent Company Report
+          description: Report object for the parent company of this company in the hierarchy.
+          example:
+            eq: value
+        payment_terms_type:
+          type: string
+          title: Payment Terms Type
+        category:
+          enum:
+            - client
+            - vendor
+            - null
+          type:
+            - string
+            - 'null'
+          title: Category
+          description: The company category this row is grouped under when grouping by `category`; a company with several categories appears in one row per category, and `null` is the "No category" bucket.
         tags:
           type: string
           title: Tags
@@ -798,41 +839,65 @@ components:
           example:
             eq: value
         contact_address:
+          type:
+            - string
+            - 'null'
           title: Contact Address
           description: Street address of the company's primary contact.
           example:
             eq: value
         contact_city:
+          type:
+            - string
+            - 'null'
           title: Contact City
           description: City of the company's primary contact.
           example:
             eq: value
         contact_country:
+          type:
+            - string
+            - 'null'
           title: Contact Country
           description: Country of the company's primary contact.
           example:
             gt: 0
         contact_email:
+          type:
+            - string
+            - 'null'
           title: Contact Email
           description: Email address of the company's primary contact.
           example:
             eq: value
         contact_phone:
+          type:
+            - string
+            - 'null'
           title: Contact Phone
           description: Phone number of the company's primary contact.
           example:
             eq: value
         contact_state:
+          type:
+            - string
+            - 'null'
           title: Contact State
           description: State or province of the company's primary contact.
           example:
             eq: active
         contact_website:
+          type:
+            - string
+            - 'null'
           title: Contact Website
           description: Website URL of the company's primary contact.
           example:
             eq: value
         contact_zipcode:
+          type:
+            - string
+            - 'null'
           title: Contact Zipcode
           description: Contact zipcode for this company report group.
           example:
@@ -851,21 +916,31 @@ components:
           example:
             gt: '2026-01-01'
         created_at_period:
+          type:
+            - string
+            - 'null'
           title: Created At Period
           description: Time period grouping for created at (e.g. week, month, quarter).
           example:
             gt: '2026-01-01'
         currency:
+          type:
+            - string
+            - 'null'
           title: Currency
           description: Currency code used for monetary values in this report row.
           example:
             eq: value
         currency_default:
+          type: string
           title: Currency Default
           description: Default currency code of the company.
           example:
             eq: value
         currency_normalized:
+          type:
+            - string
+            - 'null'
           title: Currency Normalized
           description: Currency code after normalization to the organization's reporting currency.
           example:
@@ -901,6 +976,7 @@ components:
           example:
             eq: value
         formula_fields:
+          type: object
           title: Formula Fields
           description: Computed formula field values for this report row.
           example:
@@ -949,6 +1025,9 @@ components:
           example:
             gt: '2026-01-01'
         last_activity_at_period:
+          type:
+            - string
+            - 'null'
           title: Last Activity At Period
           description: Time period grouping for last activity date (e.g. week, month, quarter).
           example:
@@ -1043,6 +1122,25 @@ components:
           description: Year grouping for this company report row.
           example:
             eq: value
+      example:
+        id: '123'
+        type: company_reports
+        attributes:
+          total_revenue: 250000
+          invoiced: 175000
+          payments: 140000
+          company_id: 67
+        relationships: {}
+    resource_company:
+      type: object
+      title: Company Resource
+      description: A client company linked to deals, budgets, projects, and invoices, with invoicing settings and rate card configuration.
+      properties:
+        default_document_type:
+          title: Default Document Type
+          description: The default document type applied to invoices and proposals for this company.
+          example:
+            eq: active
         exclude_company_and_children:
           type: integer
           title: Exclude Company And Children
@@ -1053,6 +1151,12 @@ components:
           type: boolean
           title: Has Parent Company
           description: When true, this company has a parent company in the hierarchy.
+          example:
+            eq: value
+        original_avatar_url:
+          type: string
+          title: Original Avatar Url
+          description: URL of the original full-size avatar image for this company before resizing.
           example:
             eq: value
         parent_company:
@@ -1066,42 +1170,34 @@ components:
           description: ID of the parent company in the organizational hierarchy.
           example:
             - 123
-        parent_company_report:
-          title: Parent Company Report
-          description: Report object for the parent company of this company in the hierarchy.
-          example:
-            eq: value
         payment_terms_type:
+          enum:
+            - days_after_invoice_date
+            - end_of_month
+            - due_upon_receipt
           type: string
           title: Payment Terms Type
-        category:
-          enum:
-            - client
-            - vendor
-            - null
-          type:
-            - string
-            - 'null'
-          title: Category
-          description: The company category this row is grouped under when grouping by `category`; a company with several categories appears in one row per category, and `null` is the "No category" bucket.
-      example:
-        id: '123'
-        type: company_reports
-        attributes:
-          total_revenue: 250000
-          invoiced: 175000
-          payments: 140000
-          company_id: 67
-        relationships: {}
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
-    resource_company:
-      type: object
-      title: Company Resource
-      description: A client company linked to deals, budgets, projects, and invoices, with invoicing settings and rate card configuration.
-      properties:
+          nullable: true
+          description: Default payment terms for this company's invoices; used in preference to the organization default.
+        domains:
+          type: array
+          items:
+            type: string
+          title: Domains
+          description: Email domains associated with this company.
+        default_payment_reminder_sequence:
+          title: Default Payment Reminder Sequence
+        default_payment_reminder_sequence_id:
+          type: integer
+          title: Default Payment Reminder Sequence
+        categories:
+          type: array
+          items:
+            enum:
+              - client
+              - vendor
+            type: string
+          title: Categories
         import:
           title: Import
         tags:
@@ -1262,6 +1358,19 @@ components:
           type: object
           title: Invoice Email Recipients
           description: Email addresses to receive invoices for this company.
+          properties:
+            bcc:
+              type: array
+              items:
+                type: string
+            cc:
+              type: array
+              items:
+                type: string
+            to:
+              type: array
+              items:
+                type: string
           example:
             eq: value
         jump_query:
@@ -1359,68 +1468,6 @@ components:
           description: Tax ID / VAT number.
           example:
             eq: value
-        default_document_type:
-          title: Default Document Type
-          description: The default document type applied to invoices and proposals for this company.
-          example:
-            eq: active
-        exclude_company_and_children:
-          type: integer
-          title: Exclude Company And Children
-          description: When true, excludes this company and all its subsidiaries from results when filtering by parent company.
-          example:
-            eq: value
-        has_parent_company:
-          type: boolean
-          title: Has Parent Company
-          description: When true, this company has a parent company in the hierarchy.
-          example:
-            eq: value
-        original_avatar_url:
-          type: string
-          title: Original Avatar Url
-          description: URL of the original full-size avatar image for this company before resizing.
-          example:
-            eq: value
-        parent_company:
-          title: Parent Company
-          description: The parent company of this company in the hierarchy.
-          example:
-            eq: value
-        parent_company_id:
-          type: integer
-          title: Parent Company
-          description: ID of the parent company in the organizational hierarchy.
-          example:
-            - 123
-        payment_terms_type:
-          enum:
-            - days_after_invoice_date
-            - end_of_month
-            - due_upon_receipt
-          type: string
-          title: Payment Terms Type
-          nullable: true
-          description: Default payment terms for this company's invoices; used in preference to the organization default.
-        domains:
-          type: array
-          items:
-            type: string
-          title: Domains
-          description: Email domains associated with this company.
-        default_payment_reminder_sequence:
-          title: Default Payment Reminder Sequence
-        default_payment_reminder_sequence_id:
-          type: integer
-          title: Default Payment Reminder Sequence
-        categories:
-          type: array
-          items:
-            enum:
-              - client
-              - vendor
-            type: string
-          title: Categories
       example:
         id: '65111'
         type: companies
@@ -1460,6 +1507,10 @@ components:
             data: null
           parent_company:
             data: null
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
   parameters:
     fields:
       in: query

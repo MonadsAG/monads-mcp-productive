@@ -38,6 +38,7 @@ description: |-
   For more details on how to work with remote work events, please refer to the [Remote Work](https://help.productive.io/en/articles/11026966-remote-work-beta) help article.
 x-filters:
   event:
+    name: {}
     absence_type:
       description: Filter by absence type (e.g. vacation, sick leave).
     half_day_bookings: {}
@@ -48,7 +49,6 @@ x-filters:
     status:
       description: Filter by active/archived status.
     sync_personal_integrations: {}
-    name: {}
 paths:
   /api/v2/events/{id}/archive:
     patch:
@@ -872,7 +872,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -930,7 +931,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_event:
       type: object
       title: Event
@@ -1070,6 +1071,17 @@ components:
       title: Event Resource
       description: An absence event type (e.g. vacation, sick leave) used to categorize time-off bookings in the resource planner.
       properties:
+        description:
+          type: string
+          title: Description
+          description: Free-text note about this absence category, shown in a tooltip to people requesting an absence under it or viewing a booked one.
+          example:
+            eq: value
+        external_id:
+          type: string
+          title: External
+          nullable: true
+          description: The id of the time-off type in the HR integration (Personio, BambooHR, Rippling, …) this absence category was synced from; null for one created in Productive.
         absence_type:
           enum:
             - time_off
@@ -1171,17 +1183,6 @@ components:
           description: When true, bookings for this event are automatically synced to personal calendar integrations.
           example:
             eq: value
-        description:
-          type: string
-          title: Description
-          description: Free-text note about this absence category, shown in a tooltip to people requesting an absence under it or viewing a booked one.
-          example:
-            eq: value
-        external_id:
-          type: string
-          title: External
-          nullable: true
-          description: The id of the time-off type in the HR integration (Personio, BambooHR, Rippling, …) this absence category was synced from; null for one created in Productive.
       example:
         id: '123'
         type: events
@@ -1297,6 +1298,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -1364,6 +1366,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -1376,6 +1379,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -1448,7 +1452,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1527,30 +1530,6 @@ components:
           format: uri
       required:
         - first
-    _filter_string:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-            not_eq:
-              type: string
-            gt:
-              type: string
-            lt:
-              type: string
-            gt_eq:
-              type: string
-            lt_eq:
-              type: string
-            contains:
-              type: string
-            not_contain:
-              type: string
-        - type: string
-          title: String
-      title: Filter string
     _filter_boolean:
       anyOf:
         - type: object
@@ -1619,6 +1598,30 @@ components:
       type: string
       title: Comma-separated ids
       pattern: ^[0-9]+(,[0-9]+)+$
+    _filter_string:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+            not_eq:
+              type: string
+            gt:
+              type: string
+            lt:
+              type: string
+            gt_eq:
+              type: string
+            lt_eq:
+              type: string
+            contains:
+              type: string
+            not_contain:
+              type: string
+        - type: string
+          title: String
+      title: Filter string
   parameters:
     include_event:
       in: query

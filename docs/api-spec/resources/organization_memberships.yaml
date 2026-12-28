@@ -5,8 +5,8 @@ info:
 description: Organization memberships link users to organizations, granting login access. Stores per-user preferences including notification settings, default filters for each list view (tasks, deals, invoices, etc.), and UI layout preferences.
 x-filters:
   organization_membership:
-    organization_id: {}
     id: {}
+    organization_id: {}
 paths:
   /api/v2/organization_memberships/{id}/clear_notifications:
     patch:
@@ -108,7 +108,7 @@ paths:
         '415':
           $ref: '#/components/responses/unsupported_media_type'
         '422':
-          $ref: '#/components/responses/unprocessable_content'
+          $ref: '#/components/responses/unprocessable_content_organization_membership'
         '423':
           $ref: '#/components/responses/locked'
         '429':
@@ -623,7 +623,7 @@ components:
                 page_size: 30
                 max_page_size: 200
       description: Collection organization membership
-    unprocessable_content:
+    unprocessable_content_organization_membership:
       content:
         application/vnd.api+json:
           schema:
@@ -636,7 +636,7 @@ components:
                   title: Error
                   properties:
                     code:
-                      $ref: '#/components/schemas/error_code_unprocessable_content'
+                      $ref: '#/components/schemas/error_code_organization_membership'
                     detail:
                       $ref: '#/components/schemas/error/properties/detail'
                     source:
@@ -646,8 +646,6 @@ components:
                     title:
                       $ref: '#/components/schemas/error/properties/title'
                 title: Errors
-            required:
-              - errors
       headers:
         Content-Type:
           schema:
@@ -820,7 +818,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -878,7 +877,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_organization_membership:
       type: object
       title: Organization membership
@@ -1051,6 +1050,11 @@ components:
                   title: 'Null'
             weekly_emails:
               $ref: '#/components/schemas/resource_organization_membership/properties/weekly_emails'
+            navigation_settings:
+              anyOf:
+                - $ref: '#/components/schemas/resource_organization_membership/properties/navigation_settings'
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -1531,6 +1535,16 @@ components:
           type: array
           items: {}
           title: Recent Data
+        navigation_settings:
+          type: object
+          title: Navigation Settings
+          properties:
+            pinned_places:
+              type: array
+              items:
+                type: string
+          required:
+            - pinned_places
       example:
         id: '123'
         type: organization_memberships
@@ -1557,7 +1571,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1714,7 +1727,7 @@ components:
       type: string
       title: Comma-separated ids
       pattern: ^[0-9]+(,[0-9]+)+$
-    error_code_unprocessable_content:
+    error_code_organization_membership:
       enum:
         - bad_decimal_format
         - invalid_attribute_value
@@ -1722,7 +1735,7 @@ components:
         - null_bytes_in_params
       type: string
       title: Error Code
-      description: Every error `code` an endpoint without its own resource codes can return with a 422.
+      description: Every error `code` the organization memberships endpoints can return.
     error_code_unsupported_media_type:
       enum:
         - unsupported_content_type
@@ -1915,6 +1928,21 @@ components:
                       recent_data:
                         type: array
                         items: {}
+                      navigation_settings:
+                        anyOf:
+                          - type: object
+                            additionalProperties: false
+                            properties:
+                              pinned_places:
+                                type: array
+                                items:
+                                  type: string
+                                  maxLength: 100
+                                maxItems: 50
+                            required:
+                              - pinned_places
+                          - type: 'null'
+                            title: 'Null'
                     example:
                       eq: value
                   type:
