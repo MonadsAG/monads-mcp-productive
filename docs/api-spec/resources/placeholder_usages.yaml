@@ -8,6 +8,7 @@ description: |-
   Date fields can additionally apply a relative interval offset from the resolved date.
 x-filters:
   placeholder_usage:
+    id: {}
     field: {}
     placeholder_id: {}
     project_id:
@@ -19,7 +20,6 @@ x-filters:
       description: Filter by the associated task.
     todo_id:
       description: Filter by the associated todo.
-    id: {}
 paths:
   /api/v2/placeholder_usages:
     get:
@@ -56,7 +56,7 @@ paths:
       summary: Create a placeholder usage
       operationId: placeholder_usages-create
       description: |-
-        Creates a placeholder usage — binds a placeholder to a field on a template task or todo. Requires `field`, `placeholder_id`, and exactly one of `task_id` or `todo_id`. The placeholder's type must match the field: `start_date` and `due_date` take a date placeholder, `assignee` and `subscriber` take a person placeholder. Todos support only `assignee`.
+        Creates a placeholder usage — binds a placeholder to a field on a template task or todo. Requires `field`, the `placeholder` relationship, and exactly one of the `task` or `todo` relationships. The placeholder's type must match the field: `start_date` and `due_date` take a date placeholder, `assignee` and `subscriber` take a person placeholder. Todos support only `assignee`.
 
         For `assignee`, `start_date`, and `due_date` only one usage can exist per target — creating one also clears the value currently set on that field, so the placeholder takes over. `subscriber` usages can be added multiple times.
 
@@ -67,9 +67,11 @@ paths:
           "data": {
             "type": "placeholder_usages",
             "attributes": {
-              "field": "assignee",
-              "placeholder_id": 88,
-              "task_id": 7388879
+              "field": "assignee"
+            },
+            "relationships": {
+              "placeholder": { "data": { "type": "placeholders", "id": "88" } },
+              "task": { "data": { "type": "tasks", "id": "7388879" } }
             }
           }
         }
@@ -85,12 +87,14 @@ paths:
             "type": "placeholder_usages",
             "attributes": {
               "field": "due_date",
-              "placeholder_id": 92,
-              "task_id": 7388879,
               "interval_value": 1,
               "interval_unit": "week",
               "interval_direction": "after",
               "skip_weekends": true
+            },
+            "relationships": {
+              "placeholder": { "data": { "type": "placeholders", "id": "92" } },
+              "task": { "data": { "type": "tasks", "id": "7388879" } }
             }
           }
         }
@@ -159,7 +163,7 @@ paths:
         - Placeholder Usages
       summary: Update a placeholder usage
       operationId: placeholder_usages-update
-      description: Updates a placeholder usage. Only the provided attributes are modified — the target and `field` are set on create and cannot be changed. A different `placeholder_id` must still match the usage's field type.
+      description: Updates a placeholder usage. Only the provided attributes are modified — the target and `field` are set on create and cannot be changed. A different `placeholder` must still match the usage's field type.
       parameters:
         - in: path
           name: id
@@ -803,7 +807,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -849,7 +854,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -954,7 +958,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_placeholder_usage:
       type: object
       title: Placeholder usage
@@ -1222,9 +1226,15 @@ components:
               id: '7388879'
     _placeholder_usage_update_relationships:
       type: object
+      description: The placeholder of the usage. A new placeholder must match the usage's field type.
       properties:
         placeholder:
           $ref: '#/components/schemas/_single_linkage'
+      example:
+        placeholder:
+          data:
+            type: placeholders
+            id: '92'
     _single_linkage:
       type: object
       title: Single linkage
@@ -1235,17 +1245,22 @@ components:
         - data
     _placeholder_usage_update_attributes:
       type: object
+      description: The date offset of the usage. Only the attributes sent are updated.
       properties:
         interval_direction:
           anyOf:
             - $ref: '#/components/schemas/resource_placeholder_usage/properties/interval_direction'
             - type: 'null'
               title: 'Null'
+          description: Whether the date moves `before` or `after` the placeholder's date.
+          example: after
         interval_unit:
           anyOf:
             - $ref: '#/components/schemas/resource_placeholder_usage/properties/interval_unit'
             - type: 'null'
               title: 'Null'
+          description: 'Unit of the offset: `day`, `week`, `month` or `year`.'
+          example: week
         interval_value:
           anyOf:
             - allOf:
@@ -1254,10 +1269,18 @@ components:
               title: Value
             - type: 'null'
               title: 'Null'
+          description: How many units to offset the date by. The offset applies only when `interval_value`, `interval_unit` and `interval_direction` are all set.
+          example: 1
         skip_weekends:
           $ref: '#/components/schemas/resource_placeholder_usage/properties/skip_weekends'
+      example:
+        interval_value: 1
+        interval_unit: week
+        interval_direction: after
+        skip_weekends: true
     _placeholder_usage_create_relationships:
       type: object
+      description: The placeholder, and the task or todo it is bound to. `placeholder` and exactly one of `task` or `todo` are required.
       properties:
         placeholder:
           $ref: '#/components/schemas/_single_linkage'
@@ -1265,6 +1288,15 @@ components:
           $ref: '#/components/schemas/_single_linkage'
         todo:
           $ref: '#/components/schemas/_single_linkage'
+      example:
+        placeholder:
+          data:
+            type: placeholders
+            id: '92'
+        task:
+          data:
+            type: tasks
+            id: '7388879'
     _placeholder_usage_create_attributes:
       allOf:
         - $ref: '#/components/schemas/_placeholder_usage_update_attributes'
@@ -1274,6 +1306,13 @@ components:
               $ref: '#/components/schemas/resource_placeholder_usage/properties/field'
           required:
             - field
+      description: The field the placeholder is bound to, and its date offset. `field` is required.
+      example:
+        field: due_date
+        interval_value: 1
+        interval_unit: week
+        interval_direction: after
+        skip_weekends: true
     _links:
       type: object
       title: Links
@@ -1292,6 +1331,42 @@ components:
           format: uri
       required:
         - first
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
+    _filter_string:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+            not_eq:
+              type: string
+            gt:
+              type: string
+            lt:
+              type: string
+            gt_eq:
+              type: string
+            lt_eq:
+              type: string
+            contains:
+              type: string
+            not_contain:
+              type: string
+        - type: string
+          title: String
+      title: Filter string
     _filter_id:
       anyOf:
         - type: object
@@ -1358,42 +1433,6 @@ components:
             $ref: '#/components/schemas/_request_id'
           title: List
       title: Filter id
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
-    _filter_string:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-            not_eq:
-              type: string
-            gt:
-              type: string
-            lt:
-              type: string
-            gt_eq:
-              type: string
-            lt_eq:
-              type: string
-            contains:
-              type: string
-            not_contain:
-              type: string
-        - type: string
-          title: String
-      title: Filter string
     _filter_boolean:
       anyOf:
         - type: object
@@ -1412,11 +1451,11 @@ components:
         application/vnd.api+json:
           schema:
             type: object
-            description: Request body for updating a placeholder usage.
+            description: JSON:API request envelope for the placeholder usage update operation.
             properties:
               data:
                 type: object
-                description: The placeholder usage resource object.
+                description: The resource object being updated. `type` must be `placeholder_usages`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_placeholder_usage_update_attributes'
@@ -1426,6 +1465,8 @@ components:
                     enum:
                       - placeholder_usages
                     type: string
+                    description: Resource type, always `placeholder_usages`.
+                    example: placeholder_usages
                 required:
                   - type
                 example:
@@ -1454,11 +1495,11 @@ components:
         application/vnd.api+json:
           schema:
             type: object
-            description: Request body for creating a placeholder usage.
+            description: JSON:API request envelope for the placeholder usage create operation.
             properties:
               data:
                 type: object
-                description: The placeholder usage resource object.
+                description: The resource object being created. `type` must be `placeholder_usages`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_placeholder_usage_create_attributes'
@@ -1468,6 +1509,8 @@ components:
                     enum:
                       - placeholder_usages
                     type: string
+                    description: Resource type, always `placeholder_usages`.
+                    example: placeholder_usages
                 required:
                   - type
                   - attributes
@@ -1487,7 +1530,7 @@ components:
                   placeholder_id: 88
                   task_id: 7388879
       required: true
-      description: Request body for creating a placeholder usage. Binds a placeholder to a field on a template task or todo — provide exactly one of `task_id` or `todo_id`.
+      description: Request body for creating a placeholder usage. Binds a placeholder to a field on a template task or todo — provide exactly one of the `task` or `todo` relationships.
   parameters:
     include_placeholder_usage:
       in: query

@@ -42,6 +42,7 @@ description: |-
   You can find out more about Timers in our [Help documentation] (https://help.productive.io/en/articles/3903111-timer)
 x-filters:
   timer:
+    id: {}
     person_id:
       description: Filter by the associated person.
     started_at:
@@ -50,7 +51,6 @@ x-filters:
       description: Filter by the date the timer was stopped.
     time_entry_id:
       description: Filter by the associated time entry.
-    id: {}
 paths:
   /api/v2/timers:
     get:
@@ -677,15 +677,26 @@ components:
       description: Every error `code` an endpoint can return with a 423.
     error_code_timer:
       enum:
+        - autotracked_time_entry
         - bad_decimal_format
+        - budget_limit_already_exceeded
+        - budget_limit_overrun
         - can_not_start_timer_for_approved_record
         - can_not_start_timer_on_submitted_record
+        - financial_month_locked_time_entry
+        - future_time_tracking_restricted
         - invalid_attribute_value
+        - missing_mandatory_note
+        - missing_mandatory_task
+        - missing_mandatory_time_range
         - non_finite_number
         - null_bytes_in_params
+        - service_not_accessible
         - time_entry_invalid
         - time_entry_not_present
         - time_entry_overlap
+        - time_tracking_forbidden
+        - time_tracking_limit_exceeded
         - timer_already_started
       type: string
       title: Error Code
@@ -786,6 +797,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -853,6 +865,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -865,6 +878,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -993,7 +1007,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1051,7 +1066,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_timer:
       type: object
       title: Timer
@@ -1244,7 +1259,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1331,6 +1345,18 @@ components:
           format: uri
       required:
         - first
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_id:
       anyOf:
         - type: object
@@ -1397,18 +1423,6 @@ components:
             $ref: '#/components/schemas/_request_id'
           title: List
       title: Filter id
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
   parameters:
     include_timer:
       in: query

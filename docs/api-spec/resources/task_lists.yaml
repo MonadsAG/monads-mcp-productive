@@ -84,9 +84,9 @@ paths:
       summary: Copies a task list
       operationId: task_lists-copy-copy
       description: |-
-        Creates a new task list by copying a **source task list** (`template_id`) into a target project and folder. By default only the task list shell is copied; enable the `copy_*` flags to duplicate its tasks and their details.
+        Creates a new task list by copying a **source task list** (the `template` relationship) into a target project and folder. By default only the task list shell is copied; enable the `copy_*` flags to duplicate its tasks and their details.
 
-        Required: `name`, `template_id` (the source task list), `project_id`, and the target `folder_id`.
+        Required: `name` in `attributes`, and the `template` (the source task list), `project`, and `folder` relationships.
 
         ### Copy flags
 
@@ -102,7 +102,7 @@ paths:
         | `copy_assignees`, `copy_tags`, `copy_date`, `copy_repeat`, `copy_estimate` | `copy_open_tasks` or `copy_closed_tasks` | — |
         | `copy_custom_fields` | `copy_open_tasks` or `copy_closed_tasks` | Task custom field values |
 
-        Enabling any dependent flag without a tasks gate returns `422` (`tasks_required`).
+        A dependent flag sent without `copy_open_tasks` or `copy_closed_tasks` is rejected; `copy_date` and `copy_task_dependencies` have no effect without them.
 
         ### Minimal copy (shell only)
         ```json
@@ -110,10 +110,27 @@ paths:
           "data": {
             "type": "task_lists",
             "attributes": {
-              "name": "Sprint 5",
-              "template_id": 884412,
-              "project_id": 31002,
-              "folder_id": 7781
+              "name": "Sprint 5"
+            },
+            "relationships": {
+              "template": {
+                "data": {
+                  "type": "task_lists",
+                  "id": "884412"
+                }
+              },
+              "project": {
+                "data": {
+                  "type": "projects",
+                  "id": "31002"
+                }
+              },
+              "folder": {
+                "data": {
+                  "type": "folders",
+                  "id": "7781"
+                }
+              }
             }
           }
         }
@@ -126,9 +143,6 @@ paths:
             "type": "task_lists",
             "attributes": {
               "name": "Sprint 5 (copy)",
-              "template_id": 884412,
-              "project_id": 31002,
-              "folder_id": 7781,
               "copy_open_tasks": true,
               "copy_task_comments": true,
               "copy_task_description": true,
@@ -143,6 +157,26 @@ paths:
               "copy_repeat": true,
               "copy_estimate": true,
               "copy_custom_fields": true
+            },
+            "relationships": {
+              "template": {
+                "data": {
+                  "type": "task_lists",
+                  "id": "884412"
+                }
+              },
+              "project": {
+                "data": {
+                  "type": "projects",
+                  "id": "31002"
+                }
+              },
+              "folder": {
+                "data": {
+                  "type": "folders",
+                  "id": "7781"
+                }
+              }
             }
           }
         }
@@ -255,7 +289,7 @@ paths:
       summary: Moves a task list
       operationId: task_lists-move-move
       description: |-
-        Moves a task list — and all of its tasks — to a different folder, optionally in a different project. Provide the target `folder_id`.
+        Moves a task list — and all of its tasks — to a different folder, optionally in a different project. Pass the target folder in the `folder` relationship.
 
         When the target project uses a **different workflow** than the source, a `map` of workflow status IDs is required: keys are the source workflow's status IDs, values are the target workflow's status IDs. The map must cover **every** status in the source workflow.
 
@@ -266,8 +300,10 @@ paths:
           "data": {
             "type": "task_lists",
             "attributes": {
-              "folder_id": 9912,
               "map": { "101": 205, "102": 206, "103": 207 }
+            },
+            "relationships": {
+              "folder": { "data": { "type": "folders", "id": "9912" } }
             }
           }
         }
@@ -427,7 +463,7 @@ paths:
         - Task Lists
       summary: Update a task list
       operationId: task_lists-update
-      description: Updates a task list. Only the provided attributes are modified — rename it or reassign it to a different folder via `folder_id`. To relocate a task list to a **different project** (which remaps task workflow statuses), use [`PATCH /task_lists/{id}/move`](#tag/Task-Lists/operation/task_lists-move) instead.
+      description: Updates a task list. Only the provided attributes are modified — rename it or reassign it to a different folder via the `folder` relationship. To relocate a task list to a **different project** (which remaps task workflow statuses), use [`PATCH /task_lists/{id}/move`](openapi:operation:task_lists-move-move) instead.
       parameters:
         - in: path
           name: id
@@ -1072,7 +1108,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1101,7 +1138,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1206,7 +1242,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_task_list:
       type: object
       title: Task list
@@ -1463,13 +1499,18 @@ components:
         - data
     _task_list_update_attributes:
       type: object
+      description: Attributes to change on the task list. Only the attributes sent are updated.
       properties:
         name:
           allOf:
             - $ref: '#/components/schemas/resource_task_list/properties/name'
             - maxLength: 255
+          description: Name of the task list.
+          example: Sprint 5
         position:
           $ref: '#/components/schemas/resource_task_list/properties/position'
+      example:
+        name: Sprint 5
     error_code_unprocessable_content:
       enum:
         - bad_decimal_format
@@ -1640,58 +1681,111 @@ components:
       title: Request id value
     _task_list_copy_attributes:
       type: object
+      description: 'Attributes of the copy: its `name` and the `copy_*` flags. Every `copy_*` flag defaults to `false`.'
       properties:
         copy_assignees:
           type: boolean
+          description: Copies the assignees of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_closed_tasks:
           type: boolean
+          description: Copies the task list's closed tasks.
+          example: true
         copy_custom_fields:
           type: boolean
+          description: Copies the custom field values of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_date:
           type: boolean
+          description: Copies the start and due dates of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_estimate:
           type: boolean
+          description: Copies the estimates of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_open_tasks:
           type: boolean
+          description: Copies the task list's open tasks.
+          example: true
         copy_repeat:
           type: boolean
+          description: Copies the repeat schedules of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_tags:
           type: boolean
+          description: Copies the tags of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_attachments:
           type: boolean
+          description: Copies the attachments of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_closed_subtasks:
           type: boolean
+          description: Copies the closed subtasks of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_closed_todos:
           type: boolean
+          description: Copies the closed todos of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_comments:
           type: boolean
+          description: Copies the comments on the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_dependencies:
           type: boolean
+          description: Copies the blocking, waiting-on and linked dependencies of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_description:
           type: boolean
+          description: Copies the descriptions of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_open_subtasks:
           type: boolean
+          description: Copies the open subtasks of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_open_todos:
           type: boolean
+          description: Copies the open todos of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_subscribers:
           type: boolean
+          description: Copies the subscribers of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         name:
           allOf:
             - $ref: '#/components/schemas/resource_task_list/properties/name'
             - maxLength: 255
+          description: Name of the new task list.
+          example: Sprint 5
       required:
         - name
+      example:
+        name: Sprint 5 (copy)
+        copy_open_tasks: true
+        copy_task_comments: true
+        copy_task_description: true
+        copy_task_subscribers: true
+        copy_task_attachments: true
+        copy_task_open_todos: true
+        copy_task_open_subtasks: true
+        copy_task_dependencies: true
+        copy_assignees: true
+        copy_tags: true
+        copy_date: true
+        copy_repeat: true
+        copy_estimate: true
+        copy_custom_fields: true
   requestBodies:
     task_list_update:
       content:
         application/vnd.api+json:
           schema:
             type: object
-            description: Request body for creating or updating a task list.
+            description: JSON:API request envelope for the task list update operation.
             properties:
               data:
                 type: object
-                description: The task list resource object.
+                description: The resource object being updated. `type` must be `task_lists`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_task_list_update_attributes'
@@ -1701,6 +1795,8 @@ components:
                     enum:
                       - task_lists
                     type: string
+                    description: Resource type, always `task_lists`.
+                    example: task_lists
                 required:
                   - type
                 example:
@@ -1715,7 +1811,7 @@ components:
                 attributes:
                   name: Sprint 5 (renamed)
       required: true
-      description: Request body for creating or updating a task list. Specify the project, optional folder, name, position, and placement. Use archived_at to archive the list.
+      description: Request body for updating a task list. Only the attributes and relationships sent are changed.
     task_list_reposition:
       content:
         application/vnd.api+json:
@@ -1753,6 +1849,8 @@ components:
                     enum:
                       - task_lists
                     type: string
+                    description: Resource type, always `task_lists`.
+                    example: task_lists
                 required:
                   - type
                 example:
@@ -1781,7 +1879,7 @@ components:
                 properties:
                   attributes:
                     type: object
-                    description: Attributes controlling the move. `folder_id` is required; `map` is required only when the target project uses a different workflow than the source.
+                    description: Attributes controlling the move. `map` is required only when the target project uses a different workflow than the source.
                     properties:
                       map:
                         type: object
@@ -1800,15 +1898,23 @@ components:
                         '103': 207
                   relationships:
                     type: object
+                    description: Where the task list moves. `folder` is required.
                     properties:
                       folder:
                         $ref: '#/components/schemas/_single_linkage'
                     required:
                       - folder
+                    example:
+                      folder:
+                        data:
+                          type: folders
+                          id: '9912'
                   type:
                     enum:
                       - task_lists
                     type: string
+                    description: Resource type, always `task_lists`.
+                    example: task_lists
                 required:
                   - type
                   - relationships
@@ -1915,6 +2021,7 @@ components:
                     $ref: '#/components/schemas/_task_list_copy_attributes'
                   relationships:
                     type: object
+                    description: The source task list and where the copy goes. `template`, `project` and `folder` are required.
                     properties:
                       folder:
                         $ref: '#/components/schemas/_single_linkage'
@@ -1926,10 +2033,25 @@ components:
                       - template
                       - project
                       - folder
+                    example:
+                      template:
+                        data:
+                          type: task_lists
+                          id: '884412'
+                      project:
+                        data:
+                          type: projects
+                          id: '31002'
+                      folder:
+                        data:
+                          type: folders
+                          id: '7781'
                   type:
                     enum:
                       - task_lists
                     type: string
+                    description: Resource type, always `task_lists`.
+                    example: task_lists
                 required:
                   - type
                   - attributes
@@ -1954,6 +2076,7 @@ components:
         application/vnd.api+json; ext=bulk:
           schema:
             type: object
+            description: Request body for copying several task lists in one request.
             properties:
               data:
                 type: array
@@ -1964,6 +2087,7 @@ components:
                       $ref: '#/components/schemas/_task_list_copy_attributes'
                     relationships:
                       type: object
+                      description: The source task list and where the copy goes. `template`, `project` and `folder` are required.
                       properties:
                         folder:
                           $ref: '#/components/schemas/_single_linkage'
@@ -1975,19 +2099,89 @@ components:
                         - template
                         - project
                         - folder
+                      example:
+                        template:
+                          data:
+                            type: task_lists
+                            id: '884412'
+                        project:
+                          data:
+                            type: projects
+                            id: '31002'
+                        folder:
+                          data:
+                            type: folders
+                            id: '7781'
                     type:
                       enum:
                         - task_lists
                       type: string
+                      description: Resource type, always `task_lists`.
+                      example: task_lists
                   required:
                     - type
                     - attributes
                     - relationships
                 minItems: 1
+                description: Array of task list copies.
+                example:
+                  - type: task_lists
+                    attributes:
+                      name: Sprint 5
+                      copy_open_tasks: true
+                    relationships:
+                      template:
+                        data:
+                          type: task_lists
+                          id: '884412'
+                      project:
+                        data:
+                          type: projects
+                          id: '31002'
+                      folder:
+                        data:
+                          type: folders
+                          id: '7781'
             required:
               - data
+            example:
+              data:
+                - type: task_lists
+                  attributes:
+                    name: Sprint 5
+                    copy_open_tasks: true
+                  relationships:
+                    template:
+                      data:
+                        type: task_lists
+                        id: '884412'
+                    project:
+                      data:
+                        type: projects
+                        id: '31002'
+                    folder:
+                      data:
+                        type: folders
+                        id: '7781'
+                - type: task_lists
+                  attributes:
+                    name: Sprint 6
+                    copy_open_tasks: true
+                  relationships:
+                    template:
+                      data:
+                        type: task_lists
+                        id: '884413'
+                    project:
+                      data:
+                        type: projects
+                        id: '31002'
+                    folder:
+                      data:
+                        type: folders
+                        id: '7781'
       required: true
-      description: Request body for copying a task list — see the operation description for the full set of `copy_*` flags and their effects.
+      description: Request body for copying a task list — pass the source task list in the `template` relationship and the target in `project` and `folder`. See the operation description for the `copy_*` flags.
   parameters:
     include_task_list:
       in: query

@@ -4,6 +4,11 @@ info:
   version: 2.0.0
 x-filters:
   invoice:
+    payment_terms_type: {}
+    parent_company_id: {}
+    einvoice_status: {}
+    fiscalization_status: {}
+    tax_rates: {}
     tags: {}
     amount: {}
     amount_credited: {}
@@ -51,11 +56,6 @@ x-filters:
     status: {}
     subscriber_id: {}
     subsidiary_id: {}
-    payment_terms_type: {}
-    parent_company_id: {}
-    einvoice_status: {}
-    fiscalization_status: {}
-    tax_rates: {}
 paths:
   /api/v2/invoices:
     patch:
@@ -85,7 +85,7 @@ paths:
         '415':
           $ref: '#/components/responses/unsupported_media_type'
         '422':
-          $ref: '#/components/responses/unprocessable_content'
+          $ref: '#/components/responses/unprocessable_content_invoice'
         '423':
           $ref: '#/components/responses/locked'
         '429':
@@ -629,6 +629,44 @@ components:
           schema:
             type: string
       description: Conflict
+    unprocessable_content_invoice:
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              errors:
+                type: array
+                items:
+                  type: object
+                  title: Error
+                  properties:
+                    code:
+                      $ref: '#/components/schemas/error_code_invoice'
+                    detail:
+                      $ref: '#/components/schemas/error/properties/detail'
+                    meta:
+                      type: object
+                      title: Meta
+                      description: On a bulk request, `bulk_index` is the zero-based index of the invalid row in the request's `data` array.
+                      properties:
+                        bulk_index:
+                          type: integer
+                          minimum: 0
+                    source:
+                      $ref: '#/components/schemas/error/properties/source'
+                    status:
+                      $ref: '#/components/schemas/error/properties/status'
+                    title:
+                      $ref: '#/components/schemas/error/properties/title'
+                title: Errors
+            required:
+              - errors
+      headers:
+        Content-Type:
+          schema:
+            type: string
+      description: Unprocessable Content
   schemas:
     error:
       type: object
@@ -783,7 +821,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -812,7 +851,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -935,7 +973,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_invoice:
       type: object
       title: Invoice
@@ -1009,7 +1047,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             created_at:
-              $ref: '#/components/schemas/resource_invoice/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             creation_options:
               anyOf:
                 - $ref: '#/components/schemas/resource_invoice/properties/creation_options'
@@ -1025,9 +1066,15 @@ components:
                 - type: 'null'
                   title: 'Null'
             currency_default:
-              $ref: '#/components/schemas/resource_invoice/properties/currency_default'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/currency_default'
+                - type: 'null'
+                  title: 'Null'
             currency_normalized:
-              $ref: '#/components/schemas/resource_invoice/properties/currency_normalized'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/currency_normalized'
+                - type: 'null'
+                  title: 'Null'
             custom_fields:
               anyOf:
                 - $ref: '#/components/schemas/resource_invoice/properties/custom_fields'
@@ -1060,8 +1107,6 @@ components:
             exchange_rate:
               anyOf:
                 - $ref: '#/components/schemas/resource_invoice/properties/exchange_rate'
-                - type: string
-                  title: String
                 - type: 'null'
                   title: 'Null'
             export_id:
@@ -1097,9 +1142,15 @@ components:
                 - type: 'null'
                   title: 'Null'
             footer:
-              $ref: '#/components/schemas/resource_invoice/properties/footer'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/footer'
+                - type: 'null'
+                  title: 'Null'
             footer_interpolated:
-              $ref: '#/components/schemas/resource_invoice/properties/footer_interpolated'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/footer_interpolated'
+                - type: 'null'
+                  title: 'Null'
             invoice_template_id:
               anyOf:
                 - $ref: '#/components/schemas/resource_invoice/properties/invoice_template_id'
@@ -1126,7 +1177,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             note_interpolated:
-              $ref: '#/components/schemas/resource_invoice/properties/note_interpolated'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/note_interpolated'
+                - type: 'null'
+                  title: 'Null'
             number:
               anyOf:
                 - $ref: '#/components/schemas/resource_invoice/properties/number'
@@ -1171,14 +1225,7 @@ components:
                 - type: 'null'
                   title: 'Null'
             tag_list:
-              anyOf:
-                - $ref: '#/components/schemas/resource_invoice/properties/tag_list'
-                - type: array
-                  items:
-                    type: string
-                  title: List of strings
-                - type: 'null'
-                  title: 'Null'
+              $ref: '#/components/schemas/resource_invoice/properties/tag_list'
             tax1_name:
               anyOf:
                 - $ref: '#/components/schemas/resource_invoice/properties/tax1_name'
@@ -1204,7 +1251,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             updated_at:
-              $ref: '#/components/schemas/resource_invoice/properties/updated_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_invoice/properties/updated_at'
+                - type: 'null'
+                  title: 'Null'
             amount_attributed:
               $ref: '#/components/schemas/resource_invoice/properties/amount_attributed'
             amount_attributed_default:
@@ -1338,6 +1388,68 @@ components:
       title: Invoice Resource
       description: A billing document issued to a client. Invoices progress through draft, finalized, sent, and paid stages, and contain line items drawn from budget services.
       properties:
+        subscriber_id:
+          type: integer
+          title: Subscriber
+          description: ID of the subscriber person for this invoice.
+          example:
+            - 123
+        subscriber_ids:
+          title: Subscriber Ids
+          description: IDs of people subscribed to notifications for this invoice.
+          example:
+            - 123
+            - 456
+        subsidiary:
+          title: Subsidiary
+          description: The subsidiary issuing this invoice.
+          example:
+            eq: value
+        subsidiary_id:
+          type: integer
+          title: Subsidiary
+          description: ID of the subsidiary issuing this invoice.
+          example:
+            - 123
+        tag_list:
+          type: array
+          items:
+            type: string
+          title: Tag List
+          description: Tags applied to this invoice.
+          example:
+            eq: value
+        tax1_name:
+          type: string
+          title: Tax1 Name
+          description: Name of the primary tax (e.g. VAT).
+          example:
+            eq: value
+        tax1_value:
+          type: string
+          title: Tax1 Value
+          description: Primary tax rate percentage.
+          example:
+            eq: value
+        tax2_name:
+          type: string
+          title: Tax2 Name
+          description: Name of the secondary tax, if applicable.
+          example:
+            eq: value
+        tax2_value:
+          type: string
+          title: Tax2 Value
+          description: Secondary tax rate percentage.
+          example:
+            eq: value
+        updated_at:
+          type: string
+          title: Updated At
+          format: date-time
+          description: Timestamp of the last modification to this invoice.
+          example:
+            gt: '2026-01-01'
         tags:
           type: string
           title: Tags
@@ -1345,121 +1457,145 @@ components:
           example:
             eq: value
         amount:
+          type: integer
           title: Amount
           description: Invoice amount excluding tax, in the invoice currency.
           example:
             gt: 0
         amount_credited:
+          type: integer
           title: Amount Credited
           description: Amount credited via credit notes, excluding tax, in the invoice currency.
           example:
             gt: 0
         amount_credited_default:
+          type: integer
           title: Amount Credited Default
           description: Amount credited via credit notes, excluding tax, in the organization default currency.
           example:
             gt: 0
         amount_credited_normalized:
+          type: integer
           title: Amount Credited Normalized
           description: Amount credited via credit notes, excluding tax, normalized to the organization default currency.
           example:
             gt: 0
         amount_credited_with_tax:
+          type: integer
           title: Amount Credited With Tax
           description: Amount credited including tax, in the invoice currency.
           example:
             gt: 0
         amount_credited_with_tax_default:
+          type: integer
           title: Amount Credited With Tax Default
           description: Amount credited including tax, in the organization default currency.
           example:
             gt: 0
         amount_credited_with_tax_normalized:
+          type: integer
           title: Amount Credited With Tax Normalized
           description: Amount credited including tax, normalized to the organization default currency.
           example:
             gt: 0
         amount_default:
+          type: integer
           title: Amount Default
           description: Invoice amount excluding tax, in the organization default currency.
           example:
             gt: 0
         amount_normalized:
+          type: integer
           title: Amount Normalized
           description: Invoice amount excluding tax, normalized to the organization default currency.
           example:
             gt: 0
         amount_paid:
+          type: integer
           title: Amount Paid
           description: Amount already paid, in the invoice currency.
           example:
             gt: 0
         amount_paid_default:
+          type: integer
           title: Amount Paid Default
           description: Amount already paid, in the organization default currency.
           example:
             gt: 0
         amount_paid_normalized:
+          type: integer
           title: Amount Paid Normalized
           description: Amount already paid, normalized to the organization default currency.
           example:
             gt: 0
         amount_tax:
+          type: integer
           title: Amount Tax
           description: Total tax amount, in the invoice currency.
           example:
             gt: 0
         amount_tax_default:
+          type: integer
           title: Amount Tax Default
           description: Total tax amount, in the organization default currency.
           example:
             gt: 0
         amount_tax_normalized:
+          type: integer
           title: Amount Tax Normalized
           description: Total tax amount, normalized to the organization default currency.
           example:
             gt: 0
         amount_unpaid:
+          type: integer
           title: Amount Unpaid
           description: Outstanding balance, in the invoice currency.
           example:
             gt: 0
         amount_unpaid_default:
+          type: integer
           title: Amount Unpaid Default
           description: Outstanding balance, in the organization default currency.
           example:
             gt: 0
         amount_unpaid_normalized:
+          type: integer
           title: Amount Unpaid Normalized
           description: Outstanding balance, normalized to the organization default currency.
           example:
             gt: 0
         amount_with_tax:
+          type: integer
           title: Amount With Tax
           description: Invoice total including tax, in the invoice currency.
           example:
             gt: 0
         amount_with_tax_default:
+          type: integer
           title: Amount With Tax Default
           description: Invoice total including tax, in the organization default currency.
           example:
             gt: 0
         amount_with_tax_normalized:
+          type: integer
           title: Amount With Tax Normalized
           description: Invoice total including tax, normalized to the organization default currency.
           example:
             gt: 0
         amount_written_off:
+          type: integer
           title: Amount Written Off
           description: Amount written off as uncollectible, in the invoice currency.
           example:
             gt: 0
         amount_written_off_default:
+          type: integer
           title: Amount Written Off Default
           description: Amount written off as uncollectible, in the organization default currency.
           example:
             gt: 0
         amount_written_off_normalized:
+          type: integer
           title: Amount Written Off Normalized
           description: Amount written off as uncollectible, normalized to the organization default currency.
           example:
@@ -1567,11 +1703,13 @@ components:
           example:
             eq: value
         currency_default:
+          type: string
           title: Currency Default
           description: Organization default currency code.
           example:
             eq: value
         currency_normalized:
+          type: string
           title: Currency Normalized
           description: Normalized currency code for cross-currency comparisons.
           example:
@@ -1613,7 +1751,7 @@ components:
           example:
             eq: value
         discount:
-          type: number
+          type: string
           title: Discount
           description: Discount percentage applied to the invoice total.
           example:
@@ -1643,7 +1781,7 @@ components:
           example:
             gt: '2026-01-01'
         exchange_rate:
-          type: number
+          type: string
           title: Exchange Rate
           description: Exchange rate from the invoice currency to the organization default currency.
           example:
@@ -1718,11 +1856,13 @@ components:
           example:
             eq: value
         footer:
+          type: string
           title: Footer
           description: Footer text on the invoice document.
           example:
             eq: value
         footer_interpolated:
+          type: string
           title: Footer Interpolated
           description: Footer text with template variables resolved.
           example:
@@ -1868,6 +2008,7 @@ components:
           example:
             eq: value
         note_interpolated:
+          type: string
           title: Note Interpolated
           description: Invoice note with template variables resolved.
           example:
@@ -1997,66 +2138,6 @@ components:
           description: Short description of what is being invoiced.
           example:
             eq: value
-        subscriber_id:
-          type: integer
-          title: Subscriber
-          description: ID of the subscriber person for this invoice.
-          example:
-            - 123
-        subscriber_ids:
-          title: Subscriber Ids
-          description: IDs of people subscribed to notifications for this invoice.
-          example:
-            - 123
-            - 456
-        subsidiary:
-          title: Subsidiary
-          description: The subsidiary issuing this invoice.
-          example:
-            eq: value
-        subsidiary_id:
-          type: integer
-          title: Subsidiary
-          description: ID of the subsidiary issuing this invoice.
-          example:
-            - 123
-        tag_list:
-          type: string
-          title: Tag List
-          description: Tags applied to this invoice.
-          example:
-            eq: value
-        tax1_name:
-          type: string
-          title: Tax1 Name
-          description: Name of the primary tax (e.g. VAT).
-          example:
-            eq: value
-        tax1_value:
-          type: number
-          title: Tax1 Value
-          description: Primary tax rate percentage.
-          example:
-            eq: value
-        tax2_name:
-          type: string
-          title: Tax2 Name
-          description: Name of the secondary tax, if applicable.
-          example:
-            eq: value
-        tax2_value:
-          type: number
-          title: Tax2 Value
-          description: Secondary tax rate percentage.
-          example:
-            eq: value
-        updated_at:
-          type: string
-          title: Updated At
-          format: date-time
-          description: Timestamp of the last modification to this invoice.
-          example:
-            gt: '2026-01-01'
         parent_company_id:
           type: integer
           title: Parent Company
@@ -2079,34 +2160,46 @@ components:
         export_error:
           type: object
           title: Export Error
-          nullable: true
           properties:
             affected_elements:
               type: array
               items:
-                type: object
-                properties:
-                  name:
-                    type: string
-                  reason:
-                    type: string
+                anyOf:
+                  - type: string
+                  - type: object
+                    properties:
+                      name:
+                        type: string
+                      reason:
+                        type: string
             code:
-              type: string
-              nullable: true
+              type:
+                - string
+                - 'null'
             detail:
-              type: string
-              nullable: true
+              type:
+                - string
+                - 'null'
             help_url:
-              type: string
-              nullable: true
+              type:
+                - string
+                - 'null'
             title:
-              type: string
-              nullable: true
+              type:
+                - string
+                - 'null'
+            request_id:
+              type:
+                - string
+                - number
         amount_attributed:
+          type: integer
           title: Amount Attributed
         amount_attributed_default:
+          type: integer
           title: Amount Attributed Default
         amount_attributed_normalized:
+          type: integer
           title: Amount Attributed Normalized
       example:
         id: '234'
@@ -2239,6 +2332,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -2306,6 +2400,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -2318,6 +2413,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -2354,6 +2450,63 @@ components:
       type: string
       title: Error Code
       description: Every error `code` the resource abilities and forms return with a 409.
+    error_code_invoice:
+      enum:
+        - bad_decimal_format
+        - bank_account_details_locked_after_sent
+        - bank_account_locked_after_sent
+        - bank_account_subsidiary_mismatch
+        - blank
+        - budget_already_attributed
+        - budget_currency_mismatch
+        - company_export_missing_relationship_value
+        - company_subsidiary_mismatch
+        - country_invalid
+        - create_only_attribute
+        - credited_resource_locked
+        - currency_invalid
+        - custom_field_invalid_option
+        - custom_field_invalid_person
+        - custom_field_not_found
+        - custom_field_value_not_date
+        - custom_field_value_not_number
+        - custom_field_value_not_string
+        - custom_field_value_out_of_range
+        - custom_field_value_too_long
+        - custom_invoice_template_unsupported
+        - e_invoice_url_invalid
+        - e_invoice_url_unreachable
+        - e_invoice_urls_unsupported
+        - einvoice_format_not_enabled
+        - email_already_exists
+        - email_invalid
+        - greater_than_or_equal_to
+        - inclusion
+        - invalid
+        - invalid_attribute_value
+        - invoice_export_irreversible
+        - invoice_finalized_locked
+        - invoice_not_finalized
+        - invoice_number_format_invalid
+        - invoice_number_missing_on_finalize
+        - invoiced_through_attribution
+        - less_than_or_equal_to
+        - line_item_credited_locked
+        - non_finite_number
+        - not_a_number
+        - null_bytes_in_params
+        - percentage_quantity_invariant
+        - percentage_unit_invariant
+        - required_custom_field
+        - resource_selected_twice
+        - taken
+        - xrechnung_tax_rate_unmapped
+        - zugferd_custom_attachment_present
+        - zugferd_custom_template_unsupported
+        - zugferd_template_attachments_unsupported
+      type: string
+      title: Error Code
+      description: Every error `code` the invoices endpoints can return in a 422 response.
     _invoice_update_relationships:
       type: object
       properties:

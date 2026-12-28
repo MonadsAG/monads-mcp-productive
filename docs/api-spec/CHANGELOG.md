@@ -1,5 +1,55 @@
 # Productive.io API Changelog
 
+## 2026-12-28
+
+**Spec:** OpenAPI 3.1.0, 524 paths, 849 operations
+
+### New paths
+
+- `/api/v2/invoices/{id}/download_zugferd`
+- `/api/v2/job_role_rate_cards/copy`
+- `/api/v2/proposal_sections`
+
+### Changed methods
+
+- `/api/v2/webhooks/{id}/regenerate_signing_secret`: +PATCH
+
+### Filter keys
+
+- **einvoice_configuration**: added `target`
+- **financial_item_report**: added `id`
+- **price**: added `section_id`
+- **search_quick**: added `accessible_doc_id`
+- **whiteboard**: added `name`
+
+### Resource attributes
+
+- **approval_status**: added `last_email_sent_at`
+- **automatic_invoicing_rule**: added `current_period`
+- **chat_conversation**: added `viewer_agent_ids`, `viewer_role`
+- **chat_participant**: added `access_to_me`, `agent_instructions`, `agent_settings_editable`, `agent_wakes_on`
+- **custom_domain**: added `updated_at`
+- **document_type**: added `approval_note`
+- **einvoice_configuration**: added `offered_countries`, `target`
+- **einvoice_identity**: added `buyer_identifier`, `supplier_number`
+- **erasure_count**: removed `unallocated_expenses`
+- **expense**: removed `markup_amount`, `markup_amount_default`, `markup_amount_normalized`
+- **integration**: added `expenses_payments_import`, `hubspot_additional_trigger`, `hubspot_deal_properties_write_scope`
+- **integration_option**: added `connected_by_other_organization`
+- **organization**: added `notetaker_display_name`, `notetaker_join_message`
+- **organization_membership**: added `navigation_settings`
+- **price**: added `position`, `section`, `section_id`
+- **proposal**: added `approval_note_interpolated`, `approval_subscribers`
+- **proposal_section**: added `id`, `proposal_id`
+- **resource_request_report**: added `custom_fields`
+- **scenario**: added `copy_role_rates`
+- **service_assignment**: added `updated_at`
+- **service_type_assignment**: added `updated_at`
+- **subsidiary**: added `einvoice_configurations`
+- **time_entry**: added `export_error`, `export_id`, `export_status`, `export_url`, `exported_at`
+
+---
+
 ## 2026-12-07
 
 **Spec:** OpenAPI 3.1.0, 521 paths, 845 operations

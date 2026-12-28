@@ -5,6 +5,22 @@ info:
 description: Comments on tasks, deals, companies, persons, pages, projects, purchase orders, and invoices. Supports rich text with @mentions, emoji reactions, pinning, and edit history. Comments appear in the activity feed of the parent resource.
 x-filters:
   comment:
+    commentable_project_id:
+      description: Filter by the project containing the commented-on resource.
+    deal_id: {}
+    artifact_id: {}
+    id: {}
+    invoice_id: {}
+    whiteboard_id: {}
+    budget_status: {}
+    company_id: {}
+    person_type: {}
+    public_access: {}
+    responsible_id: {}
+    role_id: {}
+    sales_status_id: {}
+    status: {}
+    status_id: {}
     discussion_id:
       description: Filter by the associated discussion.
     draft:
@@ -25,22 +41,6 @@ x-filters:
       description: Filter by the associated task.
     workflow_status_category_id:
       description: Filter by workflow status category.
-    commentable_project_id:
-      description: Filter by the project containing the commented-on resource.
-    deal_id: {}
-    artifact_id: {}
-    id: {}
-    invoice_id: {}
-    whiteboard_id: {}
-    budget_status: {}
-    company_id: {}
-    person_type: {}
-    public_access: {}
-    responsible_id: {}
-    role_id: {}
-    sales_status_id: {}
-    status: {}
-    status_id: {}
 paths:
   /api/v2/comments/{id}/add_reaction:
     patch:
@@ -954,6 +954,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -1021,6 +1022,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -1033,6 +1035,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -1161,7 +1164,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1219,7 +1223,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_comment:
       type: object
       title: Comment
@@ -1243,7 +1247,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             created_at:
-              $ref: '#/components/schemas/resource_comment/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_comment/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             deleted_at:
               anyOf:
                 - $ref: '#/components/schemas/resource_comment/properties/deleted_at'
@@ -1272,7 +1279,10 @@ components:
             reactions:
               $ref: '#/components/schemas/resource_comment/properties/reactions'
             updated_at:
-              $ref: '#/components/schemas/resource_comment/properties/updated_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_comment/properties/updated_at'
+                - type: 'null'
+                  title: 'Null'
             version_number:
               anyOf:
                 - $ref: '#/components/schemas/resource_comment/properties/version_number'
@@ -1401,6 +1411,33 @@ components:
       title: Comment Resource
       description: A message in the activity feed of a task, deal, company, or other entity. Comments support rich text, @mentions, and file attachments.
       properties:
+        commentable_project_id:
+          type: integer
+          title: Commentable Project
+          description: ID of the project this comment belongs to, derived from the commentable resource.
+          example:
+            - 123
+        project:
+          title: Project
+          description: The project this comment belongs to, derived from the commentable resource.
+          example:
+            eq: value
+        artifact_id:
+          type: integer
+          title: Artifact
+        creation_method:
+          enum:
+            - native
+            - email
+            - integration
+            - slack
+            - automation
+            - ai_assistant
+          type: string
+          title: Creation Method
+        whiteboard_id:
+          type: integer
+          title: Whiteboard
         attachment_ids:
           title: Attachment Ids
           description: IDs of attachments to add to this comment when creating or updating.
@@ -1679,33 +1716,6 @@ components:
           description: The ID of the workflow status category referenced in this comment's activity context.
           example:
             - 123
-        commentable_project_id:
-          type: integer
-          title: Commentable Project
-          description: ID of the project this comment belongs to, derived from the commentable resource.
-          example:
-            - 123
-        project:
-          title: Project
-          description: The project this comment belongs to, derived from the commentable resource.
-          example:
-            eq: value
-        artifact_id:
-          type: integer
-          title: Artifact
-        creation_method:
-          enum:
-            - native
-            - email
-            - integration
-            - slack
-            - automation
-            - ai_assistant
-          type: string
-          title: Creation Method
-        whiteboard_id:
-          type: integer
-          title: Whiteboard
       example:
         id: '456'
         type: comments
@@ -1756,7 +1766,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed

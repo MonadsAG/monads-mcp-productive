@@ -4,6 +4,29 @@ info:
   version: 2.0.0
 x-filters:
   deal:
+    days_in_current_stage: {}
+    days_since_created: {}
+    days_since_last_activity: {}
+    designated_approver_id: {}
+    parent_company_id: {}
+    retainer_interval:
+      description: Filter by the deal retainer billing interval (week, two_weeks, month, quarter, half_year, or year).
+    time_entry_requirements:
+      description: Filter deals by the fields their time entries are required to include.
+    member_person_id: {}
+    overtime_time: {}
+    stage_type: {}
+    budgeted_time_usage: {}
+    current_occurrence: {}
+    deal_value_source: {}
+    estimated_time_usage: {}
+    retainer: {}
+    revenue_distribution_base: {}
+    revenue_distribution_end_on: {}
+    revenue_distribution_start_on: {}
+    time_entry_mandatory_note: {}
+    time_entry_mandatory_task: {}
+    time_to_close: {}
     tags:
       description: Filter by tag.
     accessible_by_person: {}
@@ -119,29 +142,6 @@ x-filters:
     won_date: {}
     work_cost: {}
     worked_time: {}
-    days_in_current_stage: {}
-    days_since_created: {}
-    days_since_last_activity: {}
-    designated_approver_id: {}
-    parent_company_id: {}
-    retainer_interval:
-      description: Filter by the deal retainer billing interval (week, two_weeks, month, quarter, half_year, or year).
-    time_entry_requirements:
-      description: Filter deals by the fields their time entries are required to include.
-    member_person_id: {}
-    overtime_time: {}
-    stage_type: {}
-    budgeted_time_usage: {}
-    current_occurrence: {}
-    deal_value_source: {}
-    estimated_time_usage: {}
-    retainer: {}
-    revenue_distribution_base: {}
-    revenue_distribution_end_on: {}
-    revenue_distribution_start_on: {}
-    time_entry_mandatory_note: {}
-    time_entry_mandatory_task: {}
-    time_to_close: {}
 paths:
   /api/v2/deals:
     patch:
@@ -832,6 +832,7 @@ components:
         - insufficient_plan
         - insufficient_seats
         - invalid_action
+        - invitations_daily_limit_reached
         - last_full_access_membership
         - last_subsidiary
         - move_to_person
@@ -899,6 +900,7 @@ components:
         - request_resolved
         - responded
         - retry_last_payment_error
+        - revenue_distribution_over_distributed
         - revenue_distribution_variance
         - revenue_distribution_variance_blocked
         - role_being_used
@@ -911,6 +913,7 @@ components:
         - service_type_not_archived
         - signed
         - slack_bot_integration_not_connected
+        - stripe_subscription_changed
         - subsidiary_archived
         - survey_field_option_already_archived
         - survey_field_option_inaccessible
@@ -1039,7 +1042,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1068,7 +1072,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1142,6 +1145,7 @@ components:
         - budget_export_missing_relationship_value
         - budget_missing_subsidiary
         - company_export_missing_relationship_value
+        - company_outside_subsidiary
         - deal_status_outside_pipeline
         - deal_status_outside_subsidiary
         - document_type_outside_subsidiary
@@ -1151,6 +1155,7 @@ components:
         - non_finite_number
         - null_bytes_in_params
         - proposal_document_type_outside_subsidiary
+        - revenue_distribution_over_distributed
         - role_bill_rate_setting_disabled
       type: string
       title: Error Code
@@ -1217,7 +1222,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_deal:
       type: object
       title: Deal
@@ -1250,7 +1255,10 @@ components:
             amount_credited_normalized:
               $ref: '#/components/schemas/resource_deal/properties/amount_credited_normalized'
             billable_time:
-              $ref: '#/components/schemas/resource_deal/properties/billable_time'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/billable_time'
+                - type: 'null'
+                  title: 'Null'
             budget:
               $ref: '#/components/schemas/resource_deal/properties/budget'
             budget_total:
@@ -1271,7 +1279,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             budgeted_time:
-              $ref: '#/components/schemas/resource_deal/properties/budgeted_time'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/budgeted_time'
+                - type: 'null'
+                  title: 'Null'
             client_access:
               $ref: '#/components/schemas/resource_deal/properties/client_access'
             closed_at:
@@ -1293,7 +1304,10 @@ components:
             cost_normalized:
               $ref: '#/components/schemas/resource_deal/properties/cost_normalized'
             created_at:
-              $ref: '#/components/schemas/resource_deal/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             currency:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/currency'
@@ -1332,8 +1346,6 @@ components:
             deal_value:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/deal_value'
-                - type: string
-                  title: String
                 - type: 'null'
                   title: 'Null'
             deal_value_per_period:
@@ -1363,8 +1375,6 @@ components:
             discount:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/discount'
-                - type: string
-                  title: String
                 - type: 'null'
                   title: 'Null'
             draft_invoiced:
@@ -1528,14 +1538,19 @@ components:
               $ref: '#/components/schemas/resource_deal/properties/profit_default'
             profit_margin:
               anyOf:
-                - type: number
-                  title: Number
+                - $ref: '#/components/schemas/resource_deal/properties/profit_margin'
                 - type: string
                   title: String
             profit_margin_default:
-              $ref: '#/components/schemas/resource_deal/properties/profit_margin_default'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/profit_margin_default'
+                - type: string
+                  title: String
             profit_margin_normalized:
-              $ref: '#/components/schemas/resource_deal/properties/profit_margin_normalized'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/profit_margin_normalized'
+                - type: string
+                  title: String
             profit_normalized:
               $ref: '#/components/schemas/resource_deal/properties/profit_normalized'
             projected_revenue:
@@ -1594,7 +1609,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             rounding_method_id:
-              $ref: '#/components/schemas/resource_deal/properties/rounding_method_id'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/rounding_method_id'
+                - type: 'null'
+                  title: 'Null'
             sales_closed_at:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/sales_closed_at'
@@ -1653,14 +1671,20 @@ components:
                 - type: 'null'
                   title: 'Null'
             worked_time:
-              $ref: '#/components/schemas/resource_deal/properties/worked_time'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/worked_time'
+                - type: 'null'
+                  title: 'Null'
             applied_scenario_margin:
               anyOf:
                 - $ref: '#/components/schemas/resource_deal/properties/applied_scenario_margin'
                 - type: 'null'
                   title: 'Null'
             updated_at:
-              $ref: '#/components/schemas/resource_deal/properties/updated_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_deal/properties/updated_at'
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -1820,1246 +1844,6 @@ components:
       title: Deal Resource
       description: A deal or budget representing a sales opportunity or production budget, with services, financials, and pipeline tracking.
       properties:
-        import:
-          title: Import
-        tags:
-          type: string
-          title: Tags
-          description: Tags applied to this deal.
-          example:
-            eq: value
-        access_to_deal:
-          title: Access To Deal
-          description: Whether the current user has permission to view this deal's financial details.
-          example:
-            eq: value
-        accessible_by_person:
-          type: integer
-          title: Accessible By Person
-          description: The person whose access permissions are used to scope the deals returned in this response.
-          example:
-            eq: value
-        actual_rate:
-          title: Actual Rate
-          description: Actual average billing rate across services on this deal.
-          example:
-            gt: 0
-        amount_credited:
-          title: Amount Credited
-          description: Total credit notes issued against this deal (budget currency).
-          example:
-            gt: 0
-        amount_credited_default:
-          title: Amount Credited Default
-          description: Total credit notes issued against this deal (organization default currency).
-          example:
-            gt: 0
-        amount_credited_normalized:
-          title: Amount Credited Normalized
-          description: Total credit notes issued against this deal (normalized currency).
-          example:
-            gt: 0
-        approval_policy_assignment:
-          title: Approval Policy Assignment
-          description: The approval policy governing this deal.
-          example:
-            eq: value
-        approval_policy_id:
-          type: integer
-          title: Approval Policy
-          description: ID of the approval policy assigned to this deal.
-          example:
-            - 123
-        automatic_invoicing_rule:
-          title: Automatic Invoicing Rule
-          description: The automatic invoicing rule configured for this deal, if any.
-          example:
-            eq: value
-        billable_time:
-          type: integer
-          title: Billable Time
-          description: Total billable hours across all services on this deal.
-          example:
-            gt: 0
-        budget:
-          type: boolean
-          title: Budget
-          description: Whether this deal is a production budget (true) or a sales deal (false).
-          example:
-            gt: 0
-        budget_remaining:
-          title: Budget Remaining
-          description: Remaining budget (budget total minus budget used).
-          example:
-            gt: 0
-        budget_status:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Budget Status
-          description: Budget health status based on consumption vs. warning threshold.
-          example:
-            gt: 0
-        budget_total:
-          title: Budget Total
-          description: Total budget amount across all services (budget currency).
-          example:
-            gt: 0
-        budget_total_default:
-          title: Budget Total Default
-          description: Total budget amount across all services (organization default currency).
-          example:
-            gt: 0
-        budget_total_normalized:
-          title: Budget Total Normalized
-          description: Total budget amount across all services (normalized currency).
-          example:
-            gt: 0
-        budget_usage:
-          type: number
-          title: Budget Usage
-          description: Percentage of budget consumed so far.
-          example:
-            gt: 0
-        budget_used:
-          title: Budget Used
-          description: Amount of budget consumed so far (budget currency).
-          example:
-            gt: 0
-        budget_used_default:
-          title: Budget Used Default
-          description: Amount of budget consumed so far (organization default currency).
-          example:
-            gt: 0
-        budget_used_normalized:
-          title: Budget Used Normalized
-          description: Amount of budget consumed so far (normalized currency).
-          example:
-            gt: 0
-        budget_warning:
-          type: integer
-          title: Budget Warning
-          description: Budget consumption percentage that triggers a warning.
-          example:
-            gt: 0
-        budgeted_time:
-          type: integer
-          title: Budgeted Time
-          description: Total budgeted hours across all services.
-          example:
-            gt: 0
-        budgets_first:
-          title: Budgets First
-          description: Whether budgets appear first in pipeline ordering.
-          example:
-            gt: 0
-        client_access:
-          type: boolean
-          title: Client Access
-          description: Whether client contacts can view this deal's details.
-          example:
-            eq: value
-        closed_at:
-          type: string
-          title: Closed At
-          format: date-time
-          description: Timestamp when the deal was closed.
-          example:
-            gt: '2026-01-01'
-        color_id:
-          type: integer
-          title: Color
-          description: Color used for visual identification in pipeline views.
-          example:
-            - 123
-        company:
-          title: Company
-          description: The client company this deal is for.
-          example:
-            eq: value
-        company_id:
-          type: integer
-          title: Company
-          description: ID of the client company.
-          example:
-            - 123
-        company_name:
-          title: Company Name
-          description: Name of the client company.
-          example:
-            eq: value
-        connection_status:
-          title: Connection Status
-          description: Integration connection status (for Productive Connect).
-          example:
-            eq: active
-        contact:
-          title: Contact
-          description: The client contact person for this deal.
-          example:
-            eq: value
-        contact_id:
-          type: integer
-          title: Contact
-          description: ID of the client contact person.
-          example:
-            - 123
-        contact_name:
-          title: Contact Name
-          description: Name of the client contact person.
-          example:
-            eq: value
-        contract:
-          title: Contract
-          description: The retainer contract that generated this deal, if applicable.
-          example:
-            eq: value
-        contract_id:
-          type: integer
-          title: Contract
-          description: ID of the retainer contract, if applicable.
-          example:
-            - 123
-        cost:
-          title: Cost
-          description: Total costs including labor and expenses (budget currency).
-          example:
-            eq: value
-        cost_default:
-          title: Cost Default
-          description: Total costs including labor and expenses (organization default currency).
-          example:
-            eq: value
-        cost_normalized:
-          title: Cost Normalized
-          description: Total costs including labor and expenses (normalized currency).
-          example:
-            eq: value
-        created_at:
-          type: string
-          title: Created At
-          format: date-time
-          description: When the deal was created.
-          example:
-            gt: '2026-01-01'
-        creator:
-          title: Creator
-          description: The person who created this deal.
-          example:
-            eq: value
-        creator_id:
-          type: integer
-          title: Creator
-          description: ID of the person who created this deal.
-          example:
-            - 123
-        creator_name:
-          title: Creator Name
-          description: Name of the person who created this deal.
-          example:
-            eq: value
-        credited:
-          title: Credited
-          description: Total amount credited against this deal.
-          example:
-            eq: value
-        currency:
-          type: string
-          title: Currency
-          description: Deal currency code (budget currency).
-          example:
-            eq: value
-        currency_default:
-          title: Currency Default
-          description: Organization default currency code.
-          example:
-            eq: value
-        currency_normalized:
-          title: Currency Normalized
-          description: Normalized currency code.
-          example:
-            eq: value
-        custom_field_attachments:
-          title: Custom Field Attachments
-          description: Files uploaded to file-type custom fields.
-          example:
-            gt: '2026-01-01'
-        custom_field_people:
-          title: Custom Field People
-          description: People referenced in person-type custom fields.
-          example:
-            eq: value
-        custom_fields:
-          type: object
-          title: Custom Fields
-          description: Custom field values set on this deal.
-          example:
-            eq: value
-        date:
-          type: string
-          title: Date
-          format: date
-          description: Start date of the deal.
-          example:
-            gt: '2026-01-01'
-        deal_number:
-          title: Deal Number
-          description: Unique number identifying the deal within the organization.
-          example:
-            eq: value
-        deal_status:
-          title: Deal Status
-          description: Current pipeline stage of this deal.
-          example:
-            eq: active
-        deal_status_id:
-          type: integer
-          title: Deal Status
-          description: ID of the current pipeline stage.
-          example:
-            - 123
-        deal_type_id:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Deal Type
-          description: Whether this is a one-off deal or a retainer.
-          example:
-            - 123
-        deals_first:
-          title: Deals First
-          description: Whether sales deals appear first in pipeline ordering.
-          example:
-            eq: value
-        deleted_at:
-          type: string
-          title: Deleted At
-          format: date-time
-          description: Soft-deletion timestamp.
-          example:
-            gt: '2026-01-01'
-        delivered_on:
-          type: string
-          title: Delivered On
-          format: date
-          description: Date when the deal was marked as delivered.
-          example:
-            eq: value
-        destroy_future_bookings:
-          type: boolean
-          title: Destroy Future Bookings
-          description: Whether to cancel future bookings when the deal is closed.
-          example:
-            eq: value
-        discount:
-          type: number
-          title: Discount
-          description: Default discount percentage applied to services on this deal.
-          example:
-            gt: 0
-        document_type:
-          title: Document Type
-          description: The PDF template used for deal documents.
-          example:
-            eq: active
-        document_type_id:
-          type: integer
-          title: Document Type
-          description: ID of the PDF template for deal documents.
-          example:
-            - 123
-        draft_invoiced:
-          title: Draft Invoiced
-          description: Amount on draft (unsent) invoices (budget currency).
-          example:
-            eq: value
-        draft_invoiced_default:
-          title: Draft Invoiced Default
-          description: Amount on draft (unsent) invoices (organization default currency).
-          example:
-            eq: value
-        draft_invoiced_normalized:
-          title: Draft Invoiced Normalized
-          description: Amount on draft (unsent) invoices (normalized currency).
-          example:
-            eq: value
-        editor_config:
-          type: object
-          title: Editor Config
-          description: Rich text editor configuration for deal notes.
-          example:
-            eq: value
-        email_key:
-          type: string
-          title: Email Key
-          description: Unique key for creating comments on this deal via email.
-          example:
-            eq: value
-        end_date:
-          type: string
-          title: End Date
-          format: date
-          description: End date of the deal.
-          example:
-            gt: '2026-01-01'
-        estimated_cost:
-          title: Estimated Cost
-          description: Estimated total cost based on planned services.
-          example:
-            gt: 0
-        estimated_remaining_time:
-          type: integer
-          title: Estimated Remaining Time
-          description: Estimated remaining time to complete the deal.
-          example:
-            gt: 0
-        estimated_time:
-          type: integer
-          title: Estimated Time
-          description: Total estimated hours across all services.
-          example:
-            gt: 0
-        exchange_date:
-          type: string
-          title: Exchange Date
-          format: date
-          description: Date used for the exchange rate calculation.
-          example:
-            gt: '2026-01-01'
-        exchange_rate:
-          type: number
-          title: Exchange Rate
-          description: Exchange rate from deal currency to organization default currency.
-          example:
-            gt: 0
-        expense:
-          title: Expense
-          description: Total expense costs on this deal (budget currency).
-          example:
-            eq: value
-        expense_approval:
-          type: boolean
-          title: Expense Approval
-          description: Whether expenses on this deal require approval.
-          example:
-            eq: value
-        expense_approval_workflow:
-          title: Expense Approval Workflow
-          description: The approval workflow for expenses.
-          example:
-            eq: value
-        expense_default:
-          title: Expense Default
-          description: Total expense costs on this deal (organization default currency).
-          example:
-            eq: value
-        expense_normalized:
-          title: Expense Normalized
-          description: Total expense costs on this deal (normalized currency).
-          example:
-            eq: value
-        expenses_billable:
-          title: Expenses Billable
-          description: Whether expenses on this deal are billable to the client.
-          example:
-            eq: value
-        external_id:
-          type: string
-          title: External
-          description: ID in an external integrated system.
-          example:
-            - 123
-        external_sync:
-          type: boolean
-          title: External Sync
-          description: Whether this deal syncs with an external system.
-          example:
-            eq: value
-        footer:
-          title: Footer
-          description: Deal document footer text.
-          example:
-            eq: value
-        footer_interpolated:
-          title: Footer Interpolated
-          description: Deal footer with template variables resolved.
-          example:
-            eq: value
-        forecasted_billable_time:
-          type: integer
-          title: Forecasted Billable Time
-          description: Forecasted total billable time based on bookings.
-          example:
-            gt: 0
-        forecasted_budget_usage:
-          type: number
-          title: Forecasted Budget Usage
-          description: Forecasted budget consumption percentage.
-          example:
-            gt: 0
-        forecasted_budget_used:
-          title: Forecasted Budget Used
-          description: Forecasted budget used based on current trajectory.
-          example:
-            gt: 0
-        forecasted_cost:
-          title: Forecasted Cost
-          description: Forecasted total cost based on bookings and actuals.
-          example:
-            eq: value
-        forecasted_margin:
-          type: number
-          title: Forecasted Margin
-          description: Forecasted profit margin based on current trajectory.
-          example:
-            eq: value
-        forecasted_profit:
-          title: Forecasted Profit
-          description: Forecasted profit based on current trajectory.
-          example:
-            eq: value
-        forecasted_revenue:
-          title: Forecasted Revenue
-          description: Forecasted revenue based on bookings and actuals.
-          example:
-            eq: value
-        forecasted_time_usage:
-          type: number
-          title: Forecasted Time Usage
-          description: Forecasted time usage as a percentage of budgeted time.
-          example:
-            gt: 0
-        full_query:
-          type: string
-          title: Full Query
-          description: Full-text search query applied to this deal.
-          example:
-            eq: value
-        future_booked_time:
-          type: integer
-          title: Future Booked Time
-          description: Total future booked time on this deal.
-          example:
-            gt: 0
-        future_budget_used:
-          title: Future Budget Used
-          description: Forecasted budget used including future bookings.
-          example:
-            gt: 0
-        future_cost:
-          title: Future Cost
-          description: Total future cost based on upcoming bookings.
-          example:
-            eq: value
-        future_revenue:
-          title: Future Revenue
-          description: Total future revenue from upcoming bookings.
-          example:
-            eq: value
-        fuzzy_dates:
-          type: string
-          title: Fuzzy Dates
-          format: date
-          description: Approximate date range for the deal (fuzzy).
-          example:
-            gt: '2026-01-01'
-        fuzzy_people:
-          type: integer
-          title: Fuzzy People
-          description: People loosely associated with this deal.
-          example:
-            eq: value
-        id:
-          type: integer
-          title: Id
-          description: The unique identifier of this deal.
-          example:
-            - 123
-        invoice_template:
-          title: Invoice Template
-          description: The invoice template associated with this deal, used as the default when generating invoices.
-          example:
-            eq: value
-        invoiced:
-          title: Invoiced
-          description: Total amount already invoiced (budget currency).
-          example:
-            eq: value
-        invoiced_default:
-          title: Invoiced Default
-          description: Total amount already invoiced (organization default currency).
-          example:
-            eq: value
-        invoiced_normalized:
-          title: Invoiced Normalized
-          description: Total amount already invoiced (normalized currency).
-          example:
-            eq: value
-        invoiced_percentage:
-          type: integer
-          title: Invoiced Percentage
-          description: Percentage of revenue already invoiced.
-          example:
-            eq: value
-        invoiced_rate:
-          title: Invoiced Rate
-          description: Average billing rate at which revenue was invoiced.
-          example:
-            gt: 0
-        jump_query:
-          type: string
-          title: Jump Query
-          description: Quick search query applied to this deal.
-          example:
-            eq: value
-        last_activity_at:
-          type: string
-          title: Last Activity At
-          format: date-time
-          description: Timestamp of the most recent change on this deal.
-          example:
-            gt: '2026-01-01'
-        lost_at:
-          type: string
-          title: Lost At
-          format: date
-          description: Timestamp when the deal was marked as lost.
-          example:
-            gt: '2026-01-01'
-        lost_comment:
-          type: string
-          title: Lost Comment
-          description: Notes explaining why the deal was lost.
-          example:
-            eq: value
-        lost_date:
-          type: string
-          title: Lost Date
-          format: date
-          description: Date when the deal was marked as lost.
-          example:
-            gt: '2026-01-01'
-        lost_reason:
-          title: Lost Reason
-          description: The reason this deal was lost, if applicable.
-          example:
-            eq: value
-        lost_reason_id:
-          type: integer
-          title: Lost Reason
-          description: ID of the lost reason.
-          example:
-            - 123
-        man_day_minutes:
-          type: integer
-          title: Man Day Minutes
-          description: How many minutes equal one man-day for this deal (for man-day billing).
-          example:
-            eq: value
-        manual_invoicing_status:
-          type: boolean
-          title: Manual Invoicing Status
-          description: Manual invoicing tracking status label.
-          example:
-            eq: active
-        manual_invoicing_status_id:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Manual Invoicing Status
-          description: Manual invoicing tracking status.
-          example:
-            - 123
-        manually_invoiced:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Manually Invoiced
-          description: Amount marked as manually invoiced outside Productive (budget currency).
-          example:
-            eq: value
-        manually_invoiced_default:
-          title: Manually Invoiced Default
-          description: Amount marked as manually invoiced outside Productive (organization default currency).
-          example:
-            eq: value
-        manually_invoiced_normalized:
-          title: Manually Invoiced Normalized
-          description: Amount marked as manually invoiced outside Productive (normalized currency).
-          example:
-            eq: value
-        name:
-          type: string
-          title: Name
-          description: Descriptive name for the deal.
-          example:
-            eq: value
-        needs_closing:
-          type: boolean
-          title: Needs Closing
-          description: Whether the deal requires closing action.
-          example:
-            eq: value
-        needs_invoicing:
-          type: boolean
-          title: Needs Invoicing
-          description: Whether the deal has uninvoiced services.
-          example:
-            eq: value
-        next_occurrence_on:
-          type: string
-          title: Next Occurrence On
-          format: date
-          description: Date when the next retainer occurrence is generated.
-          example:
-            eq: value
-        next_todo:
-          title: Next Todo
-          description: The next upcoming to-do item on this deal.
-          example:
-            eq: value
-        note:
-          type: string
-          title: Note
-          description: Internal deal notes (rich text).
-          example:
-            eq: value
-        note_interpolated:
-          title: Note Interpolated
-          description: Deal note with template variables resolved.
-          example:
-            eq: value
-        number:
-          type: string
-          title: Number
-          description: Short numeric identifier (alias for deal_number).
-          example:
-            eq: value
-        organization:
-          title: Organization
-          description: The organization this deal belongs to.
-          example:
-            eq: value
-        origin_deal:
-          title: Origin Deal
-          description: The original deal if this was duplicated or generated.
-          example:
-            eq: value
-        origin_deal_id:
-          type: integer
-          title: Origin Deal
-          description: ID of the original deal if duplicated or generated from a contract.
-          example:
-            - 123
-        pending_invoicing:
-          title: Pending Invoicing
-          description: Amount ready to invoice but not yet invoiced (budget currency).
-          example:
-            eq: value
-        pending_invoicing_default:
-          title: Pending Invoicing Default
-          description: Amount ready to invoice but not yet invoiced (organization default currency).
-          example:
-            eq: value
-        pending_invoicing_normalized:
-          title: Pending Invoicing Normalized
-          description: Amount ready to invoice but not yet invoiced (normalized currency).
-          example:
-            eq: value
-        pipeline:
-          title: Pipeline
-          description: The sales or production pipeline this deal belongs to.
-          example:
-            eq: value
-        pipeline_id:
-          type: integer
-          title: Pipeline
-          description: ID of the pipeline this deal belongs to.
-          example:
-            - 123
-        position:
-          type: integer
-          title: Position
-          description: Sort position within the pipeline stage.
-          example:
-            eq: value
-        previous_deal_status_id:
-          type: integer
-          title: Previous Deal Status
-          description: ID of the previous pipeline stage before the last transition.
-          example:
-            - 123
-        previous_or_current_deal_status_id:
-          type: integer
-          title: Previous Or Current Deal Status
-          description: ID of the previous or current pipeline stage.
-          example:
-            - 123
-        previous_probability:
-          type: integer
-          title: Previous Probability
-          description: The probability value before the last status change.
-          example:
-            eq: value
-        probability:
-          type: number
-          title: Probability
-          description: Likelihood of winning (0-100%). 100% for won deals, 0% for lost deals.
-          example:
-            eq: value
-        profit:
-          title: Profit
-          description: Revenue minus costs (budget currency).
-          example:
-            eq: value
-        profit_default:
-          title: Profit Default
-          description: Revenue minus costs (organization default currency).
-          example:
-            eq: value
-        profit_margin:
-          type: number
-          title: Profit Margin
-          description: Profit as a percentage of revenue, in budget currency.
-          example:
-            eq: value
-        profit_margin_default:
-          title: Profit Margin Default
-          description: Profit margin in organization default currency.
-          example:
-            eq: value
-        profit_margin_normalized:
-          title: Profit Margin Normalized
-          description: Profit margin in normalized currency.
-          example:
-            eq: value
-        profit_normalized:
-          title: Profit Normalized
-          description: Revenue minus costs (normalized currency).
-          example:
-            eq: value
-        project:
-          title: Project
-          description: The project linked to this deal.
-          example:
-            eq: value
-        project_id:
-          type: integer
-          title: Project
-          description: ID of the project linked to this deal.
-          example:
-            - 123
-        project_name:
-          title: Project Name
-          description: Name of the project linked to this deal.
-          example:
-            eq: value
-        project_type:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Project Type
-          description: Type of project linked to this deal.
-          example:
-            eq: active
-        projected_revenue:
-          title: Projected Revenue
-          description: Expected revenue = budget total * probability (budget currency).
-          example:
-            eq: value
-        projected_revenue_default:
-          title: Projected Revenue Default
-          description: Expected revenue = budget total * probability (organization default currency).
-          example:
-            eq: value
-        projected_revenue_normalized:
-          title: Projected Revenue Normalized
-          description: Expected revenue = budget total * probability (normalized currency).
-          example:
-            eq: value
-        proposal_document_type:
-          title: Proposal Document Type
-          description: The PDF template used for proposals.
-          example:
-            eq: active
-        proposal_document_type_id:
-          type: integer
-          title: Proposal Document Type
-          description: ID of the PDF template used for proposals.
-          example:
-            - 123
-        proposal_footer:
-          title: Proposal Footer
-          description: Proposal document footer text.
-          example:
-            eq: value
-        proposal_footer_interpolated:
-          title: Proposal Footer Interpolated
-          description: Proposal footer with template variables resolved.
-          example:
-            eq: value
-        proposal_note:
-          type: string
-          title: Proposal Note
-          description: Notes included in proposals sent to clients.
-          example:
-            eq: value
-        proposal_note_interpolated:
-          title: Proposal Note Interpolated
-          description: Proposal note with template variables resolved.
-          example:
-            eq: value
-        purchase_order_number:
-          type: string
-          title: Purchase Order Number
-          description: Client-provided purchase order number for invoicing reference.
-          example: PO-2024-017
-        query:
-          type: string
-          title: Query
-          description: Quick search query applied to this deal.
-          example:
-            eq: value
-        recurring:
-          type: boolean
-          title: Recurring
-          description: Whether this deal is a recurring retainer.
-          example:
-            eq: value
-        recurring_ends_on:
-          type: string
-          title: Recurring Ends On
-          format: date
-          description: Date when the retainer contract ends.
-          example:
-            eq: value
-        recurring_interval_id:
-          enum:
-            - 3
-            - 2
-            - 1
-            - 6
-            - 5
-            - 4
-          type: integer
-          title: Recurring Interval
-          description: ID of the recurring interval for retainer deals.
-          example:
-            - 123
-        recurring_starts_on:
-          type: string
-          title: Recurring Starts On
-          format: date
-          description: Date when the retainer contract starts.
-          example:
-            eq: value
-        responsible:
-          title: Responsible
-          description: The deal owner / project manager.
-          example:
-            eq: value
-        responsible_id:
-          type: integer
-          title: Responsible
-          description: ID of the deal owner / project manager.
-          example:
-            - 123
-        responsible_name:
-          title: Responsible Name
-          description: Name of the deal owner / project manager.
-          example:
-            eq: value
-        revenue:
-          title: Revenue
-          description: Total revenue from services (budget currency).
-          example:
-            eq: value
-        revenue_default:
-          title: Revenue Default
-          description: Total revenue from services (organization default currency).
-          example:
-            eq: value
-        revenue_distribution_method:
-          enum:
-            - percentage
-            - amount
-          type: string
-          title: Revenue Distribution Method
-          description: Method for distributing revenue recognition across periods.
-          example:
-            eq: value
-        revenue_distribution_type:
-          enum:
-            - default
-            - even
-            - custom
-          type: string
-          title: Revenue Distribution Type
-          description: How revenue is distributed across services.
-          example:
-            eq: active
-        revenue_normalized:
-          title: Revenue Normalized
-          description: Total revenue from services (normalized currency).
-          example:
-            eq: value
-        rounding_interval_id:
-          enum:
-            - 1
-            - 2
-            - 3
-          type: integer
-          title: Rounding Interval
-          description: Time rounding interval for billable time (e.g. 15 minutes).
-          example:
-            - 123
-        rounding_method_id:
-          enum:
-            - 1
-            - 2
-            - 3
-            - 4
-          type: integer
-          title: Rounding Method
-          description: How billable time is rounded (up, down, nearest).
-          example:
-            - 123
-        sales_closed_at:
-          type: string
-          title: Sales Closed At
-          format: date-time
-          description: Timestamp when the deal was won or lost.
-          example:
-            gt: '2026-01-01'
-        sales_closed_on:
-          type: string
-          title: Sales Closed On
-          format: date
-          description: Date when the deal was won or lost.
-          example:
-            eq: value
-        sales_status_id:
-          enum:
-            - 1
-            - 2
-            - 3
-          type: integer
-          title: Sales Status
-          description: ID of the sales status (open/won/lost).
-          example:
-            - 123
-        sales_status_updated_at:
-          type: string
-          title: Sales Status Updated At
-          format: date-time
-          description: Timestamp when the deal status (open/won/lost) last changed.
-          example:
-            gt: '2026-01-01'
-        sample_data:
-          type: boolean
-          title: Sample Data
-          description: Whether this is sample/demo data.
-          example:
-            eq: value
-        service_type_restricted_tracking:
-          type: boolean
-          title: Service Type Restricted Tracking
-          description: Whether time tracking is restricted to specific service types.
-          example:
-            eq: active
-        services_revenue:
-          title: Services Revenue
-          description: Revenue from services only, excluding adjustments (budget currency).
-          example:
-            eq: value
-        services_revenue_default:
-          title: Services Revenue Default
-          description: Revenue from services only, excluding adjustments (organization default currency).
-          example:
-            eq: value
-        services_revenue_normalized:
-          title: Services Revenue Normalized
-          description: Revenue from services only, excluding adjustments (normalized currency).
-          example:
-            eq: value
-        stage_status:
-          title: Stage Status
-          description: Current pipeline stage status label.
-          example:
-            eq: active
-        stage_status_id:
-          enum:
-            - 1
-            - 2
-            - 3
-          type: integer
-          title: Stage Status
-          description: ID of the current pipeline stage status.
-          example:
-            - 123
-        stage_updated_at:
-          type: string
-          title: Stage Updated At
-          format: date
-          description: Timestamp when the deal last moved to a new pipeline stage.
-          example:
-            gt: '2026-01-01'
-        status:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Status
-          description: Deal lifecycle status (open/won/lost/delivered).
-          example:
-            eq: active
-        status_id:
-          type: integer
-          title: Status
-          description: ID of the deal lifecycle status.
-          example:
-            - 123
-        subscriber_id:
-          type: integer
-          title: Subscriber
-          description: ID of the subscriber of this deal.
-          example:
-            - 123
-        subscriber_ids:
-          title: Subscriber Ids
-          description: IDs of people subscribed to this deal.
-          example:
-            - 123
-            - 456
-        subsidiary:
-          title: Subsidiary
-          description: The billing subsidiary for this deal.
-          example:
-            eq: value
-        subsidiary_id:
-          type: integer
-          title: Subsidiary
-          description: ID of the billing subsidiary for this deal.
-          example:
-            - 123
-        suffix:
-          type: string
-          title: Suffix
-          description: Optional suffix appended to the deal number for display.
-          example:
-            eq: value
-        tag_list:
-          title: Tag List
-          description: Tags applied to this deal.
-          example:
-            eq: value
-        tax_rate:
-          title: Tax Rate
-          description: Default tax rate applied to this deal's invoices.
-          example:
-            gt: 0
-        tax_rate_id:
-          type: integer
-          title: Tax Rate
-          description: ID of the default tax rate.
-          example:
-            - 123
-        template:
-          type: string
-          title: Template
-          description: The deal template this was created from, if applicable.
-          example:
-            eq: value
-        time_approval:
-          type: boolean
-          title: Time Approval
-          description: Whether time entries on this deal require approval before they count.
-          example:
-            gt: 0
-        time_approval_workflow:
-          title: Time Approval Workflow
-          description: The approval workflow for time entries.
-          example:
-            gt: 0
-        time_to_close:
-          title: Time To Close
-          description: Number of days between date opened and date closed.
-          example:
-            gt: 0
-        todo_count:
-          type: integer
-          title: Todo Count
-          description: Total number of to-do items on the deal.
-          example:
-            gt: 0
-        todo_due_date:
-          type: string
-          title: Todo Due Date
-          format: date
-          description: Due date of the next to-do item.
-          example:
-            gt: '2026-01-01'
-        tracking_type_id:
-          enum:
-            - 1
-            - 2
-            - 3
-          type: integer
-          title: Tracking Type
-          description: How time is tracked on this deal's services.
-          example:
-            - 123
-        type:
-          enum:
-            - 1
-            - 2
-          type: integer
-          title: Type
-          description: The type of this resource (always deal).
-          example:
-            eq: active
-        unapproved_time:
-          type: integer
-          title: Unapproved Time
-          description: Total unapproved time entries on this deal.
-          example:
-            gt: 0
-        validate_expense_when_closing:
-          type: boolean
-          title: Validate Expense When Closing
-          description: Whether all expenses must be invoiced before the deal can be closed.
-          example:
-            eq: value
-        won_at:
-          type: string
-          title: Won At
-          format: date
-          description: Timestamp when the deal was won.
-          example:
-            gt: '2026-01-01'
-        won_date:
-          type: string
-          title: Won Date
-          format: date
-          description: Date when the deal was won.
-          example:
-            gt: '2026-01-01'
-        work_cost:
-          title: Work Cost
-          description: Total labor costs on this deal.
-          example:
-            eq: value
-        worked_time:
-          type: integer
-          title: Worked Time
-          description: Total hours tracked by team members on this deal.
-          example:
-            gt: 0
         days_in_current_stage:
           type: integer
           title: Days In Current Stage
@@ -3079,22 +1863,25 @@ components:
           example:
             eq: value
         deal_value:
-          type: number
+          type: string
           title: Deal Value
           description: The configured deal value in the deal's currency, in cents.
           example:
             eq: value
         deal_value_per_period:
+          type: integer
           title: Deal Value Per Period
           description: The deal value per retainer period in the deal's currency.
           example:
             eq: value
         deal_value_per_period_default:
+          type: integer
           title: Deal Value Per Period Default
           description: The deal value per retainer period in the organization's default currency.
           example:
             eq: value
         deal_value_per_period_normalized:
+          type: integer
           title: Deal Value Per Period Normalized
           description: The deal value per retainer period normalized to the deal's currency.
           example:
@@ -3109,16 +1896,19 @@ components:
           example:
             eq: value
         deal_value_total:
+          type: integer
           title: Deal Value Total
           description: The total deal value across all retainer periods in the deal's currency.
           example:
             eq: value
         deal_value_total_default:
+          type: integer
           title: Deal Value Total Default
           description: The total deal value across all retainer periods in the organization's default currency.
           example:
             eq: value
         deal_value_total_normalized:
+          type: integer
           title: Deal Value Total Normalized
           description: The total deal value across all retainer periods normalized to the deal's currency.
           example:
@@ -3231,9 +2021,36 @@ components:
           title: Export Error
           properties:
             detail:
-              type: string
+              type:
+                - string
+                - 'null'
             title:
-              type: string
+              type:
+                - string
+                - 'null'
+            affected_elements:
+              type: array
+              items:
+                anyOf:
+                  - type: string
+                  - type: object
+                    properties:
+                      name:
+                        type: string
+                      reason:
+                        type: string
+            code:
+              type:
+                - string
+                - 'null'
+            help_url:
+              type:
+                - string
+                - 'null'
+            request_id:
+              type:
+                - string
+                - number
         export_id:
           type: string
           title: Export
@@ -3269,6 +2086,1321 @@ components:
           format: date-time
         memberships:
           title: Memberships
+        import:
+          title: Import
+        tags:
+          type: string
+          title: Tags
+          description: Tags applied to this deal.
+          example:
+            eq: value
+        access_to_deal:
+          type: boolean
+          title: Access To Deal
+          description: Whether the current user has permission to view this deal's financial details.
+          example:
+            eq: value
+        accessible_by_person:
+          type: integer
+          title: Accessible By Person
+          description: The person whose access permissions are used to scope the deals returned in this response.
+          example:
+            eq: value
+        actual_rate:
+          title: Actual Rate
+          description: Actual average billing rate across services on this deal.
+          example:
+            gt: 0
+        amount_credited:
+          type: integer
+          title: Amount Credited
+          description: Total credit notes issued against this deal (budget currency).
+          example:
+            gt: 0
+        amount_credited_default:
+          type: integer
+          title: Amount Credited Default
+          description: Total credit notes issued against this deal (organization default currency).
+          example:
+            gt: 0
+        amount_credited_normalized:
+          type: integer
+          title: Amount Credited Normalized
+          description: Total credit notes issued against this deal (normalized currency).
+          example:
+            gt: 0
+        approval_policy_assignment:
+          title: Approval Policy Assignment
+          description: The approval policy governing this deal.
+          example:
+            eq: value
+        approval_policy_id:
+          type: integer
+          title: Approval Policy
+          description: ID of the approval policy assigned to this deal.
+          example:
+            - 123
+        automatic_invoicing_rule:
+          title: Automatic Invoicing Rule
+          description: The automatic invoicing rule configured for this deal, if any.
+          example:
+            eq: value
+        billable_time:
+          type: integer
+          title: Billable Time
+          description: Total billable hours across all services on this deal.
+          example:
+            gt: 0
+        budget:
+          type: boolean
+          title: Budget
+          description: Whether this deal is a production budget (true) or a sales deal (false).
+          example:
+            gt: 0
+        budget_remaining:
+          title: Budget Remaining
+          description: Remaining budget (budget total minus budget used).
+          example:
+            gt: 0
+        budget_status:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Budget Status
+          description: Budget health status based on consumption vs. warning threshold.
+          example:
+            gt: 0
+        budget_total:
+          type: integer
+          title: Budget Total
+          description: Total budget amount across all services (budget currency).
+          example:
+            gt: 0
+        budget_total_default:
+          type: integer
+          title: Budget Total Default
+          description: Total budget amount across all services (organization default currency).
+          example:
+            gt: 0
+        budget_total_normalized:
+          type: integer
+          title: Budget Total Normalized
+          description: Total budget amount across all services (normalized currency).
+          example:
+            gt: 0
+        budget_usage:
+          type: number
+          title: Budget Usage
+          description: Percentage of budget consumed so far.
+          example:
+            gt: 0
+        budget_used:
+          type: integer
+          title: Budget Used
+          description: Amount of budget consumed so far (budget currency).
+          example:
+            gt: 0
+        budget_used_default:
+          type: integer
+          title: Budget Used Default
+          description: Amount of budget consumed so far (organization default currency).
+          example:
+            gt: 0
+        budget_used_normalized:
+          type: integer
+          title: Budget Used Normalized
+          description: Amount of budget consumed so far (normalized currency).
+          example:
+            gt: 0
+        budget_warning:
+          type: integer
+          title: Budget Warning
+          description: Budget consumption percentage that triggers a warning.
+          example:
+            gt: 0
+        budgeted_time:
+          type: integer
+          title: Budgeted Time
+          description: Total budgeted hours across all services.
+          example:
+            gt: 0
+        budgets_first:
+          title: Budgets First
+          description: Whether budgets appear first in pipeline ordering.
+          example:
+            gt: 0
+        client_access:
+          type: boolean
+          title: Client Access
+          description: Whether client contacts can view this deal's details.
+          example:
+            eq: value
+        closed_at:
+          type: string
+          title: Closed At
+          format: date-time
+          description: Timestamp when the deal was closed.
+          example:
+            gt: '2026-01-01'
+        color_id:
+          type: integer
+          title: Color
+          description: Color used for visual identification in pipeline views.
+          example:
+            - 123
+        company:
+          title: Company
+          description: The client company this deal is for.
+          example:
+            eq: value
+        company_id:
+          type: integer
+          title: Company
+          description: ID of the client company.
+          example:
+            - 123
+        company_name:
+          title: Company Name
+          description: Name of the client company.
+          example:
+            eq: value
+        connection_status:
+          type: string
+          title: Connection Status
+          description: Integration connection status (for Productive Connect).
+          example:
+            eq: active
+        contact:
+          title: Contact
+          description: The client contact person for this deal.
+          example:
+            eq: value
+        contact_id:
+          type: integer
+          title: Contact
+          description: ID of the client contact person.
+          example:
+            - 123
+        contact_name:
+          title: Contact Name
+          description: Name of the client contact person.
+          example:
+            eq: value
+        contract:
+          title: Contract
+          description: The retainer contract that generated this deal, if applicable.
+          example:
+            eq: value
+        contract_id:
+          type: integer
+          title: Contract
+          description: ID of the retainer contract, if applicable.
+          example:
+            - 123
+        cost:
+          type: integer
+          title: Cost
+          description: Total costs including labor and expenses (budget currency).
+          example:
+            eq: value
+        cost_default:
+          type: integer
+          title: Cost Default
+          description: Total costs including labor and expenses (organization default currency).
+          example:
+            eq: value
+        cost_normalized:
+          type: integer
+          title: Cost Normalized
+          description: Total costs including labor and expenses (normalized currency).
+          example:
+            eq: value
+        created_at:
+          type: string
+          title: Created At
+          format: date-time
+          description: When the deal was created.
+          example:
+            gt: '2026-01-01'
+        creator:
+          title: Creator
+          description: The person who created this deal.
+          example:
+            eq: value
+        creator_id:
+          type: integer
+          title: Creator
+          description: ID of the person who created this deal.
+          example:
+            - 123
+        creator_name:
+          title: Creator Name
+          description: Name of the person who created this deal.
+          example:
+            eq: value
+        credited:
+          title: Credited
+          description: Total amount credited against this deal.
+          example:
+            eq: value
+        currency:
+          type: string
+          title: Currency
+          description: Deal currency code (budget currency).
+          example:
+            eq: value
+        currency_default:
+          type:
+            - string
+            - 'null'
+          title: Currency Default
+          description: Organization default currency code.
+          example:
+            eq: value
+        currency_normalized:
+          type:
+            - string
+            - 'null'
+          title: Currency Normalized
+          description: Normalized currency code.
+          example:
+            eq: value
+        custom_field_attachments:
+          title: Custom Field Attachments
+          description: Files uploaded to file-type custom fields.
+          example:
+            gt: '2026-01-01'
+        custom_field_people:
+          title: Custom Field People
+          description: People referenced in person-type custom fields.
+          example:
+            eq: value
+        custom_fields:
+          type: object
+          title: Custom Fields
+          description: Custom field values set on this deal.
+          example:
+            eq: value
+        date:
+          type: string
+          title: Date
+          format: date
+          description: Start date of the deal.
+          example:
+            gt: '2026-01-01'
+        deal_number:
+          type:
+            - string
+            - 'null'
+          title: Deal Number
+          description: Unique number identifying the deal within the organization.
+          example:
+            eq: value
+        deal_status:
+          title: Deal Status
+          description: Current pipeline stage of this deal.
+          example:
+            eq: active
+        deal_status_id:
+          type: integer
+          title: Deal Status
+          description: ID of the current pipeline stage.
+          example:
+            - 123
+        deal_type_id:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Deal Type
+          description: Whether this is a one-off deal or a retainer.
+          example:
+            - 123
+        deals_first:
+          title: Deals First
+          description: Whether sales deals appear first in pipeline ordering.
+          example:
+            eq: value
+        deleted_at:
+          type: string
+          title: Deleted At
+          format: date-time
+          description: Soft-deletion timestamp.
+          example:
+            gt: '2026-01-01'
+        delivered_on:
+          type: string
+          title: Delivered On
+          format: date
+          description: Date when the deal was marked as delivered.
+          example:
+            eq: value
+        destroy_future_bookings:
+          type: boolean
+          title: Destroy Future Bookings
+          description: Whether to cancel future bookings when the deal is closed.
+          example:
+            eq: value
+        discount:
+          type: string
+          title: Discount
+          description: Default discount percentage applied to services on this deal.
+          example:
+            gt: 0
+        document_type:
+          title: Document Type
+          description: The PDF template used for deal documents.
+          example:
+            eq: active
+        document_type_id:
+          type: integer
+          title: Document Type
+          description: ID of the PDF template for deal documents.
+          example:
+            - 123
+        draft_invoiced:
+          type: integer
+          title: Draft Invoiced
+          description: Amount on draft (unsent) invoices (budget currency).
+          example:
+            eq: value
+        draft_invoiced_default:
+          type: integer
+          title: Draft Invoiced Default
+          description: Amount on draft (unsent) invoices (organization default currency).
+          example:
+            eq: value
+        draft_invoiced_normalized:
+          type: integer
+          title: Draft Invoiced Normalized
+          description: Amount on draft (unsent) invoices (normalized currency).
+          example:
+            eq: value
+        editor_config:
+          type: object
+          title: Editor Config
+          description: Rich text editor configuration for deal notes.
+          example:
+            eq: value
+        email_key:
+          type: string
+          title: Email Key
+          description: Unique key for creating comments on this deal via email.
+          example:
+            eq: value
+        end_date:
+          type: string
+          title: End Date
+          format: date
+          description: End date of the deal.
+          example:
+            gt: '2026-01-01'
+        estimated_cost:
+          title: Estimated Cost
+          description: Estimated total cost based on planned services.
+          example:
+            gt: 0
+        estimated_remaining_time:
+          type: integer
+          title: Estimated Remaining Time
+          description: Estimated remaining time to complete the deal.
+          example:
+            gt: 0
+        estimated_time:
+          type: integer
+          title: Estimated Time
+          description: Total estimated hours across all services.
+          example:
+            gt: 0
+        exchange_date:
+          type: string
+          title: Exchange Date
+          format: date
+          description: Date used for the exchange rate calculation.
+          example:
+            gt: '2026-01-01'
+        exchange_rate:
+          type: number
+          title: Exchange Rate
+          description: Exchange rate from deal currency to organization default currency.
+          example:
+            gt: 0
+        expense:
+          type: integer
+          title: Expense
+          description: Total expense costs on this deal (budget currency).
+          example:
+            eq: value
+        expense_approval:
+          type: boolean
+          title: Expense Approval
+          description: Whether expenses on this deal require approval.
+          example:
+            eq: value
+        expense_approval_workflow:
+          title: Expense Approval Workflow
+          description: The approval workflow for expenses.
+          example:
+            eq: value
+        expense_default:
+          type: integer
+          title: Expense Default
+          description: Total expense costs on this deal (organization default currency).
+          example:
+            eq: value
+        expense_normalized:
+          type: integer
+          title: Expense Normalized
+          description: Total expense costs on this deal (normalized currency).
+          example:
+            eq: value
+        expenses_billable:
+          title: Expenses Billable
+          description: Whether expenses on this deal are billable to the client.
+          example:
+            eq: value
+        external_id:
+          type: string
+          title: External
+          description: ID in an external integrated system.
+          example:
+            - 123
+        external_sync:
+          type: boolean
+          title: External Sync
+          description: Whether this deal syncs with an external system.
+          example:
+            eq: value
+        footer:
+          type:
+            - string
+            - 'null'
+          title: Footer
+          description: Deal document footer text.
+          example:
+            eq: value
+        footer_interpolated:
+          type:
+            - string
+            - 'null'
+          title: Footer Interpolated
+          description: Deal footer with template variables resolved.
+          example:
+            eq: value
+        forecasted_billable_time:
+          type: integer
+          title: Forecasted Billable Time
+          description: Forecasted total billable time based on bookings.
+          example:
+            gt: 0
+        forecasted_budget_usage:
+          type: number
+          title: Forecasted Budget Usage
+          description: Forecasted budget consumption percentage.
+          example:
+            gt: 0
+        forecasted_budget_used:
+          title: Forecasted Budget Used
+          description: Forecasted budget used based on current trajectory.
+          example:
+            gt: 0
+        forecasted_cost:
+          title: Forecasted Cost
+          description: Forecasted total cost based on bookings and actuals.
+          example:
+            eq: value
+        forecasted_margin:
+          type: number
+          title: Forecasted Margin
+          description: Forecasted profit margin based on current trajectory.
+          example:
+            eq: value
+        forecasted_profit:
+          title: Forecasted Profit
+          description: Forecasted profit based on current trajectory.
+          example:
+            eq: value
+        forecasted_revenue:
+          title: Forecasted Revenue
+          description: Forecasted revenue based on bookings and actuals.
+          example:
+            eq: value
+        forecasted_time_usage:
+          type: number
+          title: Forecasted Time Usage
+          description: Forecasted time usage as a percentage of budgeted time.
+          example:
+            gt: 0
+        full_query:
+          type: string
+          title: Full Query
+          description: Full-text search query applied to this deal.
+          example:
+            eq: value
+        future_booked_time:
+          type: integer
+          title: Future Booked Time
+          description: Total future booked time on this deal.
+          example:
+            gt: 0
+        future_budget_used:
+          title: Future Budget Used
+          description: Forecasted budget used including future bookings.
+          example:
+            gt: 0
+        future_cost:
+          title: Future Cost
+          description: Total future cost based on upcoming bookings.
+          example:
+            eq: value
+        future_revenue:
+          title: Future Revenue
+          description: Total future revenue from upcoming bookings.
+          example:
+            eq: value
+        fuzzy_dates:
+          type: string
+          title: Fuzzy Dates
+          format: date
+          description: Approximate date range for the deal (fuzzy).
+          example:
+            gt: '2026-01-01'
+        fuzzy_people:
+          type: integer
+          title: Fuzzy People
+          description: People loosely associated with this deal.
+          example:
+            eq: value
+        id:
+          type: integer
+          title: Id
+          description: The unique identifier of this deal.
+          example:
+            - 123
+        invoice_template:
+          title: Invoice Template
+          description: The invoice template associated with this deal, used as the default when generating invoices.
+          example:
+            eq: value
+        invoiced:
+          type: integer
+          title: Invoiced
+          description: Total amount already invoiced (budget currency).
+          example:
+            eq: value
+        invoiced_default:
+          type: integer
+          title: Invoiced Default
+          description: Total amount already invoiced (organization default currency).
+          example:
+            eq: value
+        invoiced_normalized:
+          type: integer
+          title: Invoiced Normalized
+          description: Total amount already invoiced (normalized currency).
+          example:
+            eq: value
+        invoiced_percentage:
+          type: integer
+          title: Invoiced Percentage
+          description: Percentage of revenue already invoiced.
+          example:
+            eq: value
+        invoiced_rate:
+          title: Invoiced Rate
+          description: Average billing rate at which revenue was invoiced.
+          example:
+            gt: 0
+        jump_query:
+          type: string
+          title: Jump Query
+          description: Quick search query applied to this deal.
+          example:
+            eq: value
+        last_activity_at:
+          type: string
+          title: Last Activity At
+          format: date-time
+          description: Timestamp of the most recent change on this deal.
+          example:
+            gt: '2026-01-01'
+        lost_at:
+          type: string
+          title: Lost At
+          format: date
+          description: Timestamp when the deal was marked as lost.
+          example:
+            gt: '2026-01-01'
+        lost_comment:
+          type: string
+          title: Lost Comment
+          description: Notes explaining why the deal was lost.
+          example:
+            eq: value
+        lost_date:
+          type: string
+          title: Lost Date
+          format: date
+          description: Date when the deal was marked as lost.
+          example:
+            gt: '2026-01-01'
+        lost_reason:
+          title: Lost Reason
+          description: The reason this deal was lost, if applicable.
+          example:
+            eq: value
+        lost_reason_id:
+          type: integer
+          title: Lost Reason
+          description: ID of the lost reason.
+          example:
+            - 123
+        man_day_minutes:
+          type: integer
+          title: Man Day Minutes
+          description: How many minutes equal one man-day for this deal (for man-day billing).
+          example:
+            eq: value
+        manual_invoicing_status:
+          type: boolean
+          title: Manual Invoicing Status
+          description: Manual invoicing tracking status label.
+          example:
+            eq: active
+        manual_invoicing_status_id:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Manual Invoicing Status
+          description: Manual invoicing tracking status.
+          example:
+            - 123
+        manually_invoiced:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Manually Invoiced
+          description: Amount marked as manually invoiced outside Productive (budget currency).
+          example:
+            eq: value
+        manually_invoiced_default:
+          type: integer
+          title: Manually Invoiced Default
+          description: Amount marked as manually invoiced outside Productive (organization default currency).
+          example:
+            eq: value
+        manually_invoiced_normalized:
+          type: integer
+          title: Manually Invoiced Normalized
+          description: Amount marked as manually invoiced outside Productive (normalized currency).
+          example:
+            eq: value
+        name:
+          type: string
+          title: Name
+          description: Descriptive name for the deal.
+          example:
+            eq: value
+        needs_closing:
+          type: boolean
+          title: Needs Closing
+          description: Whether the deal requires closing action.
+          example:
+            eq: value
+        needs_invoicing:
+          type: boolean
+          title: Needs Invoicing
+          description: Whether the deal has uninvoiced services.
+          example:
+            eq: value
+        next_occurrence_on:
+          type: string
+          title: Next Occurrence On
+          format: date
+          description: Date when the next retainer occurrence is generated.
+          example:
+            eq: value
+        next_todo:
+          title: Next Todo
+          description: The next upcoming to-do item on this deal.
+          example:
+            eq: value
+        note:
+          type: string
+          title: Note
+          description: Internal deal notes (rich text).
+          example:
+            eq: value
+        note_interpolated:
+          type:
+            - string
+            - 'null'
+          title: Note Interpolated
+          description: Deal note with template variables resolved.
+          example:
+            eq: value
+        number:
+          type: string
+          title: Number
+          description: Short numeric identifier (alias for deal_number).
+          example:
+            eq: value
+        organization:
+          title: Organization
+          description: The organization this deal belongs to.
+          example:
+            eq: value
+        origin_deal:
+          title: Origin Deal
+          description: The original deal if this was duplicated or generated.
+          example:
+            eq: value
+        origin_deal_id:
+          type: integer
+          title: Origin Deal
+          description: ID of the original deal if duplicated or generated from a contract.
+          example:
+            - 123
+        pending_invoicing:
+          type: integer
+          title: Pending Invoicing
+          description: Amount ready to invoice but not yet invoiced (budget currency).
+          example:
+            eq: value
+        pending_invoicing_default:
+          type: integer
+          title: Pending Invoicing Default
+          description: Amount ready to invoice but not yet invoiced (organization default currency).
+          example:
+            eq: value
+        pending_invoicing_normalized:
+          type: integer
+          title: Pending Invoicing Normalized
+          description: Amount ready to invoice but not yet invoiced (normalized currency).
+          example:
+            eq: value
+        pipeline:
+          title: Pipeline
+          description: The sales or production pipeline this deal belongs to.
+          example:
+            eq: value
+        pipeline_id:
+          type: integer
+          title: Pipeline
+          description: ID of the pipeline this deal belongs to.
+          example:
+            - 123
+        position:
+          type: integer
+          title: Position
+          description: Sort position within the pipeline stage.
+          example:
+            eq: value
+        previous_deal_status_id:
+          type: integer
+          title: Previous Deal Status
+          description: ID of the previous pipeline stage before the last transition.
+          example:
+            - 123
+        previous_or_current_deal_status_id:
+          type: integer
+          title: Previous Or Current Deal Status
+          description: ID of the previous or current pipeline stage.
+          example:
+            - 123
+        previous_probability:
+          type: integer
+          title: Previous Probability
+          description: The probability value before the last status change.
+          example:
+            eq: value
+        probability:
+          type: integer
+          title: Probability
+          description: Likelihood of winning (0-100%). 100% for won deals, 0% for lost deals.
+          example:
+            eq: value
+        profit:
+          type: integer
+          title: Profit
+          description: Revenue minus costs (budget currency).
+          example:
+            eq: value
+        profit_default:
+          type: integer
+          title: Profit Default
+          description: Revenue minus costs (organization default currency).
+          example:
+            eq: value
+        profit_margin:
+          type: number
+          title: Profit Margin
+          description: Profit as a percentage of revenue, in budget currency.
+          example:
+            eq: value
+        profit_margin_default:
+          type: number
+          title: Profit Margin Default
+          description: Profit margin in organization default currency.
+          example:
+            eq: value
+        profit_margin_normalized:
+          type: number
+          title: Profit Margin Normalized
+          description: Profit margin in normalized currency.
+          example:
+            eq: value
+        profit_normalized:
+          type: integer
+          title: Profit Normalized
+          description: Revenue minus costs (normalized currency).
+          example:
+            eq: value
+        project:
+          title: Project
+          description: The project linked to this deal.
+          example:
+            eq: value
+        project_id:
+          type: integer
+          title: Project
+          description: ID of the project linked to this deal.
+          example:
+            - 123
+        project_name:
+          title: Project Name
+          description: Name of the project linked to this deal.
+          example:
+            eq: value
+        project_type:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Project Type
+          description: Type of project linked to this deal.
+          example:
+            eq: active
+        projected_revenue:
+          type: integer
+          title: Projected Revenue
+          description: Expected revenue = budget total * probability (budget currency).
+          example:
+            eq: value
+        projected_revenue_default:
+          type: integer
+          title: Projected Revenue Default
+          description: Expected revenue = budget total * probability (organization default currency).
+          example:
+            eq: value
+        projected_revenue_normalized:
+          type: integer
+          title: Projected Revenue Normalized
+          description: Expected revenue = budget total * probability (normalized currency).
+          example:
+            eq: value
+        proposal_document_type:
+          title: Proposal Document Type
+          description: The PDF template used for proposals.
+          example:
+            eq: active
+        proposal_document_type_id:
+          type: integer
+          title: Proposal Document Type
+          description: ID of the PDF template used for proposals.
+          example:
+            - 123
+        proposal_footer:
+          type:
+            - string
+            - 'null'
+          title: Proposal Footer
+          description: Proposal document footer text.
+          example:
+            eq: value
+        proposal_footer_interpolated:
+          type:
+            - string
+            - 'null'
+          title: Proposal Footer Interpolated
+          description: Proposal footer with template variables resolved.
+          example:
+            eq: value
+        proposal_note:
+          type: string
+          title: Proposal Note
+          description: Notes included in proposals sent to clients.
+          example:
+            eq: value
+        proposal_note_interpolated:
+          type:
+            - string
+            - 'null'
+          title: Proposal Note Interpolated
+          description: Proposal note with template variables resolved.
+          example:
+            eq: value
+        purchase_order_number:
+          type: string
+          title: Purchase Order Number
+          description: Client-provided purchase order number for invoicing reference.
+          example: PO-2024-017
+        query:
+          type: string
+          title: Query
+          description: Quick search query applied to this deal.
+          example:
+            eq: value
+        recurring:
+          type: boolean
+          title: Recurring
+          description: Whether this deal is a recurring retainer.
+          example:
+            eq: value
+        recurring_ends_on:
+          type: string
+          title: Recurring Ends On
+          format: date
+          description: Date when the retainer contract ends.
+          example:
+            eq: value
+        recurring_interval_id:
+          enum:
+            - 3
+            - 2
+            - 1
+            - 6
+            - 5
+            - 4
+          type: integer
+          title: Recurring Interval
+          description: ID of the recurring interval for retainer deals.
+          example:
+            - 123
+        recurring_starts_on:
+          type: string
+          title: Recurring Starts On
+          format: date
+          description: Date when the retainer contract starts.
+          example:
+            eq: value
+        responsible:
+          title: Responsible
+          description: The deal owner / project manager.
+          example:
+            eq: value
+        responsible_id:
+          type: integer
+          title: Responsible
+          description: ID of the deal owner / project manager.
+          example:
+            - 123
+        responsible_name:
+          title: Responsible Name
+          description: Name of the deal owner / project manager.
+          example:
+            eq: value
+        revenue:
+          type: integer
+          title: Revenue
+          description: Total revenue from services (budget currency).
+          example:
+            eq: value
+        revenue_default:
+          type: integer
+          title: Revenue Default
+          description: Total revenue from services (organization default currency).
+          example:
+            eq: value
+        revenue_distribution_method:
+          enum:
+            - percentage
+            - amount
+          type: string
+          title: Revenue Distribution Method
+          description: Method for distributing revenue recognition across periods.
+          example:
+            eq: value
+        revenue_distribution_type:
+          enum:
+            - default
+            - even
+            - custom
+          type: string
+          title: Revenue Distribution Type
+          description: How revenue is distributed across services.
+          example:
+            eq: active
+        revenue_normalized:
+          type: integer
+          title: Revenue Normalized
+          description: Total revenue from services (normalized currency).
+          example:
+            eq: value
+        rounding_interval_id:
+          enum:
+            - 1
+            - 2
+            - 3
+          type: integer
+          title: Rounding Interval
+          description: Time rounding interval for billable time (e.g. 15 minutes).
+          example:
+            - 123
+        rounding_method_id:
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+          type: integer
+          title: Rounding Method
+          description: How billable time is rounded (up, down, nearest).
+          example:
+            - 123
+        sales_closed_at:
+          type: string
+          title: Sales Closed At
+          format: date-time
+          description: Timestamp when the deal was won or lost.
+          example:
+            gt: '2026-01-01'
+        sales_closed_on:
+          type: string
+          title: Sales Closed On
+          format: date
+          description: Date when the deal was won or lost.
+          example:
+            eq: value
+        sales_status_id:
+          enum:
+            - 1
+            - 2
+            - 3
+          type: integer
+          title: Sales Status
+          description: ID of the sales status (open/won/lost).
+          example:
+            - 123
+        sales_status_updated_at:
+          type: string
+          title: Sales Status Updated At
+          format: date-time
+          description: Timestamp when the deal status (open/won/lost) last changed.
+          example:
+            gt: '2026-01-01'
+        sample_data:
+          type: boolean
+          title: Sample Data
+          description: Whether this is sample/demo data.
+          example:
+            eq: value
+        service_type_restricted_tracking:
+          type: boolean
+          title: Service Type Restricted Tracking
+          description: Whether time tracking is restricted to specific service types.
+          example:
+            eq: active
+        services_revenue:
+          type: integer
+          title: Services Revenue
+          description: Revenue from services only, excluding adjustments (budget currency).
+          example:
+            eq: value
+        services_revenue_default:
+          type: integer
+          title: Services Revenue Default
+          description: Revenue from services only, excluding adjustments (organization default currency).
+          example:
+            eq: value
+        services_revenue_normalized:
+          type: integer
+          title: Services Revenue Normalized
+          description: Revenue from services only, excluding adjustments (normalized currency).
+          example:
+            eq: value
+        stage_status:
+          title: Stage Status
+          description: Current pipeline stage status label.
+          example:
+            eq: active
+        stage_status_id:
+          enum:
+            - 1
+            - 2
+            - 3
+          type: integer
+          title: Stage Status
+          description: ID of the current pipeline stage status.
+          example:
+            - 123
+        stage_updated_at:
+          type: string
+          title: Stage Updated At
+          format: date
+          description: Timestamp when the deal last moved to a new pipeline stage.
+          example:
+            gt: '2026-01-01'
+        status:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Status
+          description: Deal lifecycle status (open/won/lost/delivered).
+          example:
+            eq: active
+        status_id:
+          type: integer
+          title: Status
+          description: ID of the deal lifecycle status.
+          example:
+            - 123
+        subscriber_id:
+          type: integer
+          title: Subscriber
+          description: ID of the subscriber of this deal.
+          example:
+            - 123
+        subscriber_ids:
+          title: Subscriber Ids
+          description: IDs of people subscribed to this deal.
+          example:
+            - 123
+            - 456
+        subsidiary:
+          title: Subsidiary
+          description: The billing subsidiary for this deal.
+          example:
+            eq: value
+        subsidiary_id:
+          type: integer
+          title: Subsidiary
+          description: ID of the billing subsidiary for this deal.
+          example:
+            - 123
+        suffix:
+          type: string
+          title: Suffix
+          description: Optional suffix appended to the deal number for display.
+          example:
+            eq: value
+        tag_list:
+          type: array
+          items:
+            type: string
+          title: Tag List
+          description: Tags applied to this deal.
+          example:
+            eq: value
+        tax_rate:
+          title: Tax Rate
+          description: Default tax rate applied to this deal's invoices.
+          example:
+            gt: 0
+        tax_rate_id:
+          type: integer
+          title: Tax Rate
+          description: ID of the default tax rate.
+          example:
+            - 123
+        template:
+          type: string
+          title: Template
+          description: The deal template this was created from, if applicable.
+          example:
+            eq: value
+        time_approval:
+          type: boolean
+          title: Time Approval
+          description: Whether time entries on this deal require approval before they count.
+          example:
+            gt: 0
+        time_approval_workflow:
+          title: Time Approval Workflow
+          description: The approval workflow for time entries.
+          example:
+            gt: 0
+        time_to_close:
+          type:
+            - number
+            - 'null'
+          title: Time To Close
+          description: Number of days between date opened and date closed.
+          example:
+            gt: 0
+        todo_count:
+          type: integer
+          title: Todo Count
+          description: Total number of to-do items on the deal.
+          example:
+            gt: 0
+        todo_due_date:
+          type: string
+          title: Todo Due Date
+          format: date
+          description: Due date of the next to-do item.
+          example:
+            gt: '2026-01-01'
+        tracking_type_id:
+          enum:
+            - 1
+            - 2
+            - 3
+          type: integer
+          title: Tracking Type
+          description: How time is tracked on this deal's services.
+          example:
+            - 123
+        type:
+          enum:
+            - 1
+            - 2
+          type: integer
+          title: Type
+          description: The type of this resource (always deal).
+          example:
+            eq: active
+        unapproved_time:
+          type: integer
+          title: Unapproved Time
+          description: Total unapproved time entries on this deal.
+          example:
+            gt: 0
+        validate_expense_when_closing:
+          type: boolean
+          title: Validate Expense When Closing
+          description: Whether all expenses must be invoiced before the deal can be closed.
+          example:
+            eq: value
+        won_at:
+          type: string
+          title: Won At
+          format: date
+          description: Timestamp when the deal was won.
+          example:
+            gt: '2026-01-01'
+        won_date:
+          type: string
+          title: Won Date
+          format: date
+          description: Date when the deal was won.
+          example:
+            gt: '2026-01-01'
+        work_cost:
+          title: Work Cost
+          description: Total labor costs on this deal.
+          example:
+            eq: value
+        worked_time:
+          type: integer
+          title: Worked Time
+          description: Total hours tracked by team members on this deal.
+          example:
+            gt: 0
       example:
         id: '89'
         type: deals
@@ -3333,7 +3465,7 @@ components:
         subscribers:
           $ref: '#/components/schemas/_collection_linkage'
         subsidiary:
-          $ref: '#/components/schemas/_single_linkage'
+          $ref: '#/components/schemas/_single_linkage_nullable'
         tax_rate:
           $ref: '#/components/schemas/_single_linkage_nullable'
     _single_linkage:

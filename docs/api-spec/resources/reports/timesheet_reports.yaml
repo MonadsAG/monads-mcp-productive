@@ -4,6 +4,7 @@ info:
   version: 2.0.0
 x-filters:
   timesheet_report:
+    date: {}
     tags:
       description: Filter timesheet report results by tags.
     after:
@@ -20,7 +21,6 @@ x-filters:
       description: Filter timesheet report results by query.
     week_submission_status:
       description: Filter timesheet report results by week submission status.
-    date: {}
 paths:
   /api/v2/reports/timesheet_reports:
     get:
@@ -440,7 +440,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -469,7 +470,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -592,7 +592,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_timesheet_report:
       type: object
       title: Timesheet report
@@ -603,11 +603,17 @@ components:
             count:
               $ref: '#/components/schemas/resource_timesheet_report/properties/count'
             currency:
-              $ref: '#/components/schemas/resource_timesheet_report/properties/currency'
+              anyOf:
+                - $ref: '#/components/schemas/resource_timesheet_report/properties/currency'
+                - type: 'null'
+                  title: 'Null'
             currency_default:
               $ref: '#/components/schemas/resource_timesheet_report/properties/currency_default'
             currency_normalized:
-              $ref: '#/components/schemas/resource_timesheet_report/properties/currency_normalized'
+              anyOf:
+                - $ref: '#/components/schemas/resource_timesheet_report/properties/currency_normalized'
+                - type: 'null'
+                  title: 'Null'
             formula_fields:
               $ref: '#/components/schemas/resource_timesheet_report/properties/formula_fields'
             friday_available:
@@ -837,21 +843,25 @@ components:
           example:
             gt: 0
         currency:
+          type: string
           title: Currency
           description: Currency for this timesheet report group.
           example:
             eq: value
         currency_default:
+          type: string
           title: Currency Default
           description: Currency in the organization's default currency for this timesheet report group.
           example:
             eq: value
         currency_normalized:
+          type: string
           title: Currency Normalized
           description: Currency in the normalized currency for this timesheet report group.
           example:
             eq: value
         formula_fields:
+          type: object
           title: Formula Fields
           description: Formula fields for this timesheet report group.
           example:
@@ -1053,6 +1063,18 @@ components:
           week_starting: '2026-01-13'
           person_id: 12
         relationships: {}
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_date:
       anyOf:
         - type: object
@@ -1080,18 +1102,6 @@ components:
           title: Date
           format: date
       title: Filter date
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
   parameters:
     fields:
       in: query

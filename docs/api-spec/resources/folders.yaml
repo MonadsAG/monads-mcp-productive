@@ -83,9 +83,9 @@ paths:
       summary: Copy a folder
       operationId: folders-copy-copy
       description: |-
-        Creates a new folder by copying a **source folder** (`template_id`) into a target project. By default only the folder shell is copied; enable the `copy_*` flags to duplicate its task lists, tasks, and their details.
+        Creates a new folder by copying a **source folder** (the `template` relationship) into a target project. By default only the folder shell is copied; enable the `copy_*` flags to duplicate its task lists, tasks, and their details.
 
-        Required: `name`, `template_id` (the source folder), and `project_id`.
+        Required: `name` in `attributes`, and the `template` (the source folder) and `project` relationships.
 
         ### Copy flags
 
@@ -102,7 +102,7 @@ paths:
         | `copy_assignees`, `copy_tags`, `copy_date`, `copy_repeat`, `copy_estimate` | `copy_open_tasks` or `copy_closed_tasks` | — |
         | `copy_custom_fields` | `copy_open_tasks` or `copy_closed_tasks` | Task custom field values |
 
-        Enabling tasks without `copy_task_lists` returns `422` (`task_lists_required`); enabling any per-task flag without a tasks gate returns `422` (`tasks_required`).
+        Tasks sent without `copy_task_lists`, or a per-task flag sent without `copy_open_tasks` or `copy_closed_tasks`, are rejected; `copy_date` and `copy_task_dependencies` have no effect without them.
 
         ### Minimal copy (shell only)
         ```json
@@ -110,9 +110,21 @@ paths:
           "data": {
             "type": "folders",
             "attributes": {
-              "name": "Design (copy)",
-              "template_id": 88440,
-              "project_id": 31002
+              "name": "Design (copy)"
+            },
+            "relationships": {
+              "template": {
+                "data": {
+                  "type": "folders",
+                  "id": "88440"
+                }
+              },
+              "project": {
+                "data": {
+                  "type": "projects",
+                  "id": "31002"
+                }
+              }
             }
           }
         }
@@ -125,8 +137,6 @@ paths:
             "type": "folders",
             "attributes": {
               "name": "Design (copy)",
-              "template_id": 88440,
-              "project_id": 31002,
               "copy_task_lists": true,
               "copy_open_tasks": true,
               "copy_task_comments": true,
@@ -142,6 +152,20 @@ paths:
               "copy_repeat": true,
               "copy_estimate": true,
               "copy_custom_fields": true
+            },
+            "relationships": {
+              "template": {
+                "data": {
+                  "type": "folders",
+                  "id": "88440"
+                }
+              },
+              "project": {
+                "data": {
+                  "type": "projects",
+                  "id": "31002"
+                }
+              }
             }
           }
         }
@@ -257,7 +281,7 @@ paths:
       summary: Move a folder
       operationId: folders-move-move
       description: |-
-        Moves a folder — and all of its task lists and tasks — to a different project. Provide the target `project_id`.
+        Moves a folder — and all of its task lists and tasks — to a different project. Pass the target project in the `project` relationship.
 
         When the target project uses a **different workflow** than the source, a `map` of workflow status IDs is required: keys are the source workflow's status IDs, values are the target workflow's status IDs. The map must cover **every** status in the source workflow.
 
@@ -268,8 +292,10 @@ paths:
           "data": {
             "type": "folders",
             "attributes": {
-              "project_id": 31055,
               "map": { "101": 205, "102": 206, "103": 207 }
+            },
+            "relationships": {
+              "project": { "data": { "type": "projects", "id": "31055" } }
             }
           }
         }
@@ -432,7 +458,7 @@ paths:
         - Folders
       summary: Update a folder
       operationId: folders-update
-      description: Updates a folder. Only the provided attributes are modified — rename it or toggle its visibility via `hidden`. To move a folder to a **different project** (which reassigns its task lists and tasks and remaps workflow statuses), use [`PATCH /folders/{id}/move`](#tag/Folders/operation/folders-move-move) instead.
+      description: Updates a folder. Only the provided attributes are modified — rename it or toggle its visibility via `hidden`. To move a folder to a **different project** (which reassigns its task lists and tasks and remaps workflow statuses), use [`PATCH /folders/{id}/move`](openapi:operation:folders-move-move) instead.
       parameters:
         - in: path
           name: id
@@ -1115,7 +1141,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -1144,7 +1171,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1249,7 +1275,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_folder:
       type: object
       title: Folder
@@ -1460,6 +1486,7 @@ components:
         - data
     _folder_update_attributes:
       type: object
+      description: Attributes to change on the folder. Only the attributes sent are updated.
       properties:
         hidden:
           $ref: '#/components/schemas/resource_folder/properties/hidden'
@@ -1467,8 +1494,13 @@ components:
           allOf:
             - $ref: '#/components/schemas/resource_folder/properties/name'
             - maxLength: 255
+          description: Name of the folder.
+          example: Design
         position:
           $ref: '#/components/schemas/resource_folder/properties/position'
+      example:
+        name: Design
+        hidden: true
     error_code_unprocessable_content:
       enum:
         - bad_decimal_format
@@ -1567,60 +1599,116 @@ components:
       pattern: ^[0-9]+(,[0-9]+)+$
     _folder_copy_attributes:
       type: object
+      description: 'Attributes of the copy: its `name` and the `copy_*` flags. Every `copy_*` flag defaults to `false`.'
       properties:
         copy_assignees:
           type: boolean
+          description: Copies the assignees of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_closed_tasks:
           type: boolean
+          description: Copies the closed tasks of the copied task lists. Requires `copy_task_lists`.
+          example: true
         copy_custom_fields:
           type: boolean
+          description: Copies the custom field values of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_date:
           type: boolean
+          description: Copies the start and due dates of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_estimate:
           type: boolean
+          description: Copies the estimates of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_open_tasks:
           type: boolean
+          description: Copies the open tasks of the copied task lists. Requires `copy_task_lists`.
+          example: true
         copy_repeat:
           type: boolean
+          description: Copies the repeat schedules of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_tags:
           type: boolean
+          description: Copies the tags of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_attachments:
           type: boolean
+          description: Copies the attachments of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_closed_subtasks:
           type: boolean
+          description: Copies the closed subtasks of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_closed_todos:
           type: boolean
+          description: Copies the closed todos of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_comments:
           type: boolean
+          description: Copies the comments on the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_dependencies:
           type: boolean
+          description: Copies the blocking, waiting-on and linked dependencies of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_description:
           type: boolean
+          description: Copies the descriptions of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_lists:
           type: boolean
+          description: Copies the folder's task lists.
+          example: true
         copy_task_open_subtasks:
           type: boolean
+          description: Copies the open subtasks of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_open_todos:
           type: boolean
+          description: Copies the open todos of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         copy_task_subscribers:
           type: boolean
+          description: Copies the subscribers of the copied tasks. Requires `copy_open_tasks` or `copy_closed_tasks`.
+          example: true
         name:
           allOf:
             - $ref: '#/components/schemas/resource_folder/properties/name'
             - maxLength: 255
+          description: Name of the new folder.
+          example: Design (copy)
       required:
         - name
+      example:
+        name: Design (copy)
+        copy_task_lists: true
+        copy_open_tasks: true
+        copy_task_comments: true
+        copy_task_description: true
+        copy_task_subscribers: true
+        copy_task_attachments: true
+        copy_task_open_todos: true
+        copy_task_open_subtasks: true
+        copy_task_dependencies: true
+        copy_assignees: true
+        copy_tags: true
+        copy_date: true
+        copy_repeat: true
+        copy_estimate: true
+        copy_custom_fields: true
   requestBodies:
     folder_update:
       content:
         application/vnd.api+json:
           schema:
             type: object
-            description: JSON:API request schema for folder create or update operations.
+            description: JSON:API request envelope for the folder update operation.
             properties:
               data:
                 type: object
-                description: The JSON:API data object containing the folder resource attributes and relationships.
+                description: The resource object being updated. `type` must be `folders`.
                 properties:
                   attributes:
                     $ref: '#/components/schemas/_folder_update_attributes'
@@ -1630,6 +1718,8 @@ components:
                     enum:
                       - folders
                     type: string
+                    description: Resource type, always `folders`.
+                    example: folders
                 required:
                   - type
                 example:
@@ -1644,7 +1734,7 @@ components:
                 attributes:
                   name: Design (renamed)
       required: true
-      description: The request body for creating or updating a folder.
+      description: Request body for updating a folder. Only the attributes and relationships sent are changed.
     folder_reposition:
       content:
         application/vnd.api+json:
@@ -1667,6 +1757,7 @@ components:
                           - type: 'null'
                             title: 'Null'
                         description: Place the folder directly after the folder with this ID. When both move_before_id and move_after_id are passed, the folder is placed between them.
+                        example: 5521
                       move_before_id:
                         anyOf:
                           - type: integer
@@ -1674,12 +1765,15 @@ components:
                           - type: 'null'
                             title: 'Null'
                         description: Place the folder directly before the folder with this ID.
+                        example: 5522
                     example:
                       move_after_id: 5521
                   type:
                     enum:
                       - folders
                     type: string
+                    description: Resource type, always `folders`.
+                    example: folders
                 required:
                   - type
                 example:
@@ -1708,7 +1802,7 @@ components:
                 properties:
                   attributes:
                     type: object
-                    description: 'Move attributes: the target `project_id` (required) and an optional workflow status `map` (required only when the target project''s workflow differs from the source).'
+                    description: Attributes controlling the move. `map` is required only when the target project uses a different workflow than the source.
                     properties:
                       map:
                         type: object
@@ -1720,6 +1814,10 @@ components:
                             - type: integer
                               title: Integer
                         description: Workflow status ID mapping, required when the target project uses a different workflow than the source. Keys are source workflow status IDs, values are target workflow status IDs; the map must cover every status in the source workflow.
+                        example:
+                          '101': 205
+                          '102': 206
+                          '103': 207
                     example:
                       project_id: 31055
                       map:
@@ -1728,15 +1826,23 @@ components:
                         '103': 207
                   relationships:
                     type: object
+                    description: Where the folder moves. `project` is required.
                     properties:
                       project:
                         $ref: '#/components/schemas/_single_linkage'
                     required:
                       - project
+                    example:
+                      project:
+                        data:
+                          type: projects
+                          id: '31055'
                   type:
                     enum:
                       - folders
                     type: string
+                    description: Resource type, always `folders`.
+                    example: folders
                 required:
                   - type
                   - relationships
@@ -1760,7 +1866,7 @@ components:
                     '102': 206
                     '103': 207
       required: true
-      description: Request body for moving a folder to a different project. The target `project_id` is required; provide `map` when the target project uses a different workflow than the source.
+      description: Request body for moving a folder to a different project. Pass the target project in the `project` relationship; provide `map` when the target project uses a different workflow than the source.
     folder:
       content:
         application/vnd.api+json:
@@ -1843,6 +1949,7 @@ components:
                     $ref: '#/components/schemas/_folder_copy_attributes'
                   relationships:
                     type: object
+                    description: The source folder and the project the copy goes to. Both are required.
                     properties:
                       project:
                         $ref: '#/components/schemas/_single_linkage'
@@ -1851,10 +1958,21 @@ components:
                     required:
                       - template
                       - project
+                    example:
+                      template:
+                        data:
+                          type: folders
+                          id: '88440'
+                      project:
+                        data:
+                          type: projects
+                          id: '31002'
                   type:
                     enum:
                       - folders
                     type: string
+                    description: Resource type, always `folders`.
+                    example: folders
                 required:
                   - type
                   - attributes
@@ -1877,16 +1995,19 @@ components:
         application/vnd.api+json; ext=bulk:
           schema:
             type: object
+            description: Request body for copying several folders in one request.
             properties:
               data:
                 type: array
                 items:
                   type: object
+                  description: A folder copy, with the same attributes and relationships as a single copy.
                   properties:
                     attributes:
                       $ref: '#/components/schemas/_folder_copy_attributes'
                     relationships:
                       type: object
+                      description: The source folder and the project the copy goes to. Both are required.
                       properties:
                         project:
                           $ref: '#/components/schemas/_single_linkage'
@@ -1895,19 +2016,91 @@ components:
                       required:
                         - template
                         - project
+                      example:
+                        template:
+                          data:
+                            type: folders
+                            id: '88440'
+                        project:
+                          data:
+                            type: projects
+                            id: '31002'
                     type:
                       enum:
                         - folders
                       type: string
+                      description: Resource type, always `folders`.
+                      example: folders
                   required:
                     - type
                     - attributes
                     - relationships
+                  example:
+                    type: folders
+                    attributes:
+                      name: Design (copy)
+                      copy_task_lists: true
+                      copy_open_tasks: true
+                    relationships:
+                      template:
+                        data:
+                          type: folders
+                          id: '88440'
+                      project:
+                        data:
+                          type: projects
+                          id: '31002'
                 minItems: 1
+                description: Array of folder copies.
+                example:
+                  - type: folders
+                    attributes:
+                      name: Design (copy)
+                      copy_task_lists: true
+                      copy_open_tasks: true
+                    relationships:
+                      template:
+                        data:
+                          type: folders
+                          id: '88440'
+                      project:
+                        data:
+                          type: projects
+                          id: '31002'
             required:
               - data
+            example:
+              data:
+                - type: folders
+                  attributes:
+                    name: Design (copy)
+                    copy_task_lists: true
+                    copy_open_tasks: true
+                  relationships:
+                    template:
+                      data:
+                        type: folders
+                        id: '88440'
+                    project:
+                      data:
+                        type: projects
+                        id: '31002'
+                - type: folders
+                  attributes:
+                    name: Development (copy)
+                    copy_task_lists: true
+                    copy_open_tasks: true
+                  relationships:
+                    template:
+                      data:
+                        type: folders
+                        id: '88441'
+                    project:
+                      data:
+                        type: projects
+                        id: '31002'
       required: true
-      description: 'Request body for copying an existing folder. Required attributes: `name`, `template_id`, `project_id`. Optional `copy_*` flags control how much of the source folder''s contents is duplicated — see the operation description for the prerequisite tree.'
+      description: Request body for copying a folder — pass the source folder in the `template` relationship and the target project in `project`. See the operation description for the `copy_*` flags.
   parameters:
     include_folder:
       in: query

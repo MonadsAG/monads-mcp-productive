@@ -41,6 +41,12 @@ description: |-
   ```
 x-filters:
   booking:
+    parent_company_id: {}
+    absence_type: {}
+    date: {}
+    service_id: {}
+    service_type_id: {}
+    time: {}
     tags: {}
     after: {}
     approval_status:
@@ -85,12 +91,6 @@ x-filters:
     task_id: {}
     updated_at: {}
     with_draft: {}
-    parent_company_id: {}
-    absence_type: {}
-    date: {}
-    service_id: {}
-    service_type_id: {}
-    time: {}
 paths:
   /api/v2/bookings:
     get:
@@ -918,7 +918,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -953,7 +954,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1058,7 +1058,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_booking:
       type: object
       title: Booking
@@ -1309,6 +1309,10 @@ components:
       title: Booking Resource
       description: A booking represents planned work or an absence scheduled for a person, linked to a service or absence category.
       properties:
+        parent_company_id:
+          type: integer
+          title: Parent Company
+          description: Matches the given company and its child companies.
         tags:
           type: integer
           title: Tags
@@ -1730,10 +1734,6 @@ components:
           description: When true, draft bookings are included in availability and planning views.
           example:
             eq: value
-        parent_company_id:
-          type: integer
-          title: Parent Company
-          description: Matches the given company and its child companies.
       example:
         id: '1594'
         type: bookings
@@ -1978,58 +1978,45 @@ components:
           format: uri
       required:
         - first
-    _filter_number:
+    _filter_boolean:
       anyOf:
         - type: object
           title: Operation
           properties:
             eq:
-              type: number
+              type: boolean
             not_eq:
-              type: number
+              type: boolean
+        - type: boolean
+          title: Boolean
+      title: Filter boolean
+    _filter_date:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+              format: date
+            not_eq:
+              type: string
+              format: date
             gt:
-              type: number
+              type: string
+              format: date
             lt:
-              type: number
+              type: string
+              format: date
             gt_eq:
-              type: number
+              type: string
+              format: date
             lt_eq:
-              type: number
-        - type: number
-          title: Number
-      title: Filter number
-    _filter_id_eq:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-            not_eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-        - $ref: '#/components/schemas/_request_id'
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            $ref: '#/components/schemas/_request_id'
-          title: List
-      title: Filter id (eq and not_eq only)
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
+              type: string
+              format: date
+        - type: string
+          title: Date
+          format: date
+      title: Filter date
     _filter_id:
       anyOf:
         - type: object
@@ -2096,33 +2083,10 @@ components:
             $ref: '#/components/schemas/_request_id'
           title: List
       title: Filter id
-    _filter_date:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-              format: date
-            not_eq:
-              type: string
-              format: date
-            gt:
-              type: string
-              format: date
-            lt:
-              type: string
-              format: date
-            gt_eq:
-              type: string
-              format: date
-            lt_eq:
-              type: string
-              format: date
-        - type: string
-          title: Date
-          format: date
-      title: Filter date
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_booking_id_eq_blank:
       anyOf:
         - type: object
@@ -2160,18 +2124,34 @@ components:
           title: Blank (IS NULL)
           maxLength: 0
       title: Filter id (eq and not_eq only, blank allowed)
-    _filter_boolean:
+    _filter_id_eq:
       anyOf:
         - type: object
           title: Operation
           properties:
             eq:
-              type: boolean
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
             not_eq:
-              type: boolean
-        - type: boolean
-          title: Boolean
-      title: Filter boolean
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+      title: Filter id (eq and not_eq only)
     _filter_custom_fields:
       type: object
       title: Filter custom fields
@@ -2230,6 +2210,26 @@ components:
                     title: List of strings
           - type: string
             title: String
+    _filter_number:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: number
+            not_eq:
+              type: number
+            gt:
+              type: number
+            lt:
+              type: number
+            gt_eq:
+              type: number
+            lt_eq:
+              type: number
+        - type: number
+          title: Number
+      title: Filter number
   requestBodies:
     booking:
       content:

@@ -5,20 +5,6 @@ info:
 description: Filters records are used to save the setup of your views, reports and widgets across Productive.
 x-filters:
   filter:
-    chart_type_id: {}
-    filterable_collection:
-      description: Filter by the filterable collection (resource type group) the saved filter applies to.
-    filterable_type:
-      description: Filter by the resource type (e.g. tasks, deals) the saved filter applies to.
-    id: {}
-    project_id: {}
-    query:
-      description: Filter by name (text search).
-    report: {}
-    report_category_id: {}
-    report_layout_id: {}
-    shared: {}
-    type_id: {}
     created_at: {}
     creator_id: {}
     filterable_id: {}
@@ -33,6 +19,20 @@ x-filters:
     updated_at: {}
     description: {}
     template: {}
+    chart_type_id: {}
+    filterable_collection:
+      description: Filter by the filterable collection (resource type group) the saved filter applies to.
+    filterable_type:
+      description: Filter by the resource type (e.g. tasks, deals) the saved filter applies to.
+    id: {}
+    project_id: {}
+    query:
+      description: Filter by name (text search).
+    report: {}
+    report_category_id: {}
+    report_layout_id: {}
+    shared: {}
+    type_id: {}
 paths:
   /api/v2/filters/copy:
     post:
@@ -802,7 +802,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -846,7 +847,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -951,7 +951,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_filter:
       type: object
       title: Filter
@@ -980,7 +980,10 @@ components:
                 - type: 'null'
                   title: 'Null'
             created_at:
-              $ref: '#/components/schemas/resource_filter/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_filter/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             default:
               $ref: '#/components/schemas/resource_filter/properties/default'
             exchange_currency:
@@ -1081,9 +1084,15 @@ components:
                 - type: 'null'
                   title: 'Null'
             type_id:
-              $ref: '#/components/schemas/resource_filter/properties/type_id'
+              anyOf:
+                - $ref: '#/components/schemas/resource_filter/properties/type_id'
+                - type: 'null'
+                  title: 'Null'
             updated_at:
-              $ref: '#/components/schemas/resource_filter/properties/updated_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_filter/properties/updated_at'
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -1195,6 +1204,44 @@ components:
       title: Filter Resource
       description: A saved view configuration containing filters, sorters, column layout, and optional report aggregation settings.
       properties:
+        creator_id:
+          type: integer
+          title: Creator
+          description: ID of the person who created this filter.
+          example:
+            - 123
+        last_accessed_at:
+          type: string
+          title: Last Accessed At
+          format: date
+          description: Timestamp when this filter was last accessed by any user.
+          example:
+            gt: '2026-01-01'
+        last_pulse_sent_at:
+          type: string
+          title: Last Pulse Sent At
+          format: date-time
+          description: Timestamp when the last pulse notification was sent for this filter.
+          example:
+            gt: '2026-01-01'
+        last_viewed_at:
+          type: string
+          title: Last Viewed At
+          format: date-time
+          description: Timestamp when this filter was last viewed by the current user.
+          example:
+            gt: '2026-01-01'
+        pulse:
+          type: boolean
+          title: Pulse
+          description: The pulse notification associated with this filter, if any.
+          example:
+            eq: value
+        template_object:
+          title: Template Object
+        description:
+          type: string
+          title: Description
         chart_type_id:
           type: integer
           title: Chart Type
@@ -1413,44 +1460,6 @@ components:
           description: Timestamp when this filter was last updated.
           example:
             gt: '2026-01-01'
-        creator_id:
-          type: integer
-          title: Creator
-          description: ID of the person who created this filter.
-          example:
-            - 123
-        last_accessed_at:
-          type: string
-          title: Last Accessed At
-          format: date
-          description: Timestamp when this filter was last accessed by any user.
-          example:
-            gt: '2026-01-01'
-        last_pulse_sent_at:
-          type: string
-          title: Last Pulse Sent At
-          format: date-time
-          description: Timestamp when the last pulse notification was sent for this filter.
-          example:
-            gt: '2026-01-01'
-        last_viewed_at:
-          type: string
-          title: Last Viewed At
-          format: date-time
-          description: Timestamp when this filter was last viewed by the current user.
-          example:
-            gt: '2026-01-01'
-        pulse:
-          type: boolean
-          title: Pulse
-          description: The pulse notification associated with this filter, if any.
-          example:
-            eq: value
-        template_object:
-          title: Template Object
-        description:
-          type: string
-          title: Description
       example:
         id: '89'
         type: filters
@@ -1557,6 +1566,62 @@ components:
           format: uri
       required:
         - first
+    _filter_e_ids_all:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            not_eq:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            gt:
+              $ref: '#/components/schemas/_request_id'
+            lt:
+              $ref: '#/components/schemas/_request_id'
+            gt_eq:
+              $ref: '#/components/schemas/_request_id'
+            lt_eq:
+              $ref: '#/components/schemas/_request_id'
+            contains:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            not_contain:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            any_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+            none_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+        - $ref: '#/components/schemas/_filter_e_id_operand'
+    _filter_e_id_operand:
+      anyOf:
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_boolean:
       anyOf:
         - type: object
@@ -1569,6 +1634,50 @@ components:
         - type: boolean
           title: Boolean
       title: Filter boolean
+    _filter_e_ids_all_blank:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              $ref: '#/components/schemas/_filter_e_id_operand_blank'
+            not_eq:
+              $ref: '#/components/schemas/_filter_e_id_operand_blank'
+            gt:
+              $ref: '#/components/schemas/_request_id'
+            lt:
+              $ref: '#/components/schemas/_request_id'
+            gt_eq:
+              $ref: '#/components/schemas/_request_id'
+            lt_eq:
+              $ref: '#/components/schemas/_request_id'
+            contains:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            not_contain:
+              $ref: '#/components/schemas/_filter_e_id_operand'
+            any_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+            none_of:
+              anyOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+        - $ref: '#/components/schemas/_filter_e_id_operand_blank'
+    _filter_e_id_operand_blank:
+      anyOf:
+        - $ref: '#/components/schemas/_filter_e_id_operand'
+        - $ref: '#/components/schemas/_filter_e_blank'
+    _filter_e_blank:
+      type: string
+      title: Blank (IS NULL)
+      maxLength: 0
     _filter_string:
       anyOf:
         - type: object
@@ -1620,106 +1729,6 @@ components:
           title: Date
           format: date
       title: Filter date
-    _filter_e_blank:
-      type: string
-      title: Blank (IS NULL)
-      maxLength: 0
-    _filter_e_ids_all_blank:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              $ref: '#/components/schemas/_filter_e_id_operand_blank'
-            not_eq:
-              $ref: '#/components/schemas/_filter_e_id_operand_blank'
-            gt:
-              $ref: '#/components/schemas/_request_id'
-            lt:
-              $ref: '#/components/schemas/_request_id'
-            gt_eq:
-              $ref: '#/components/schemas/_request_id'
-            lt_eq:
-              $ref: '#/components/schemas/_request_id'
-            contains:
-              $ref: '#/components/schemas/_filter_e_id_operand'
-            not_contain:
-              $ref: '#/components/schemas/_filter_e_id_operand'
-            any_of:
-              anyOf:
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-            none_of:
-              anyOf:
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-        - $ref: '#/components/schemas/_filter_e_id_operand_blank'
-    _filter_e_id_operand_blank:
-      anyOf:
-        - $ref: '#/components/schemas/_filter_e_id_operand'
-        - $ref: '#/components/schemas/_filter_e_blank'
-    _filter_e_id_operand:
-      anyOf:
-        - $ref: '#/components/schemas/_request_id'
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            $ref: '#/components/schemas/_request_id'
-          title: List
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
-    _filter_e_ids_all:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              $ref: '#/components/schemas/_filter_e_id_operand'
-            not_eq:
-              $ref: '#/components/schemas/_filter_e_id_operand'
-            gt:
-              $ref: '#/components/schemas/_request_id'
-            lt:
-              $ref: '#/components/schemas/_request_id'
-            gt_eq:
-              $ref: '#/components/schemas/_request_id'
-            lt_eq:
-              $ref: '#/components/schemas/_request_id'
-            contains:
-              $ref: '#/components/schemas/_filter_e_id_operand'
-            not_contain:
-              $ref: '#/components/schemas/_filter_e_id_operand'
-            any_of:
-              anyOf:
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-            none_of:
-              anyOf:
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-        - $ref: '#/components/schemas/_filter_e_id_operand'
     _single_linkage:
       type: object
       title: Single linkage

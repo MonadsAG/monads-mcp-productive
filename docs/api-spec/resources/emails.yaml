@@ -8,15 +8,6 @@ description: |-
   List and retrieve email threads associated with records through these endpoints.
 x-filters:
   email:
-    after: {}
-    before: {}
-    company_id: {}
-    creator_id: {}
-    id: {}
-    recipient_id: {}
-    sender_or_recipient_id: {}
-    status:
-      description: Filter by email resolution status (unresolved, resolved, or dismissed).
     thread_id: {}
     deal_id: {}
     invoice_id: {}
@@ -26,6 +17,15 @@ x-filters:
     task_id: {}
     created_at: {}
     external: {}
+    after: {}
+    before: {}
+    company_id: {}
+    creator_id: {}
+    id: {}
+    recipient_id: {}
+    sender_or_recipient_id: {}
+    status:
+      description: Filter by email resolution status (unresolved, resolved, or dismissed).
 paths:
   /api/v2/emails/{id}/attach:
     patch:
@@ -751,7 +751,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -780,7 +781,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -903,7 +903,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_email:
       type: object
       title: Email
@@ -922,11 +922,20 @@ components:
                 - type: 'null'
                   title: 'Null'
             body:
-              $ref: '#/components/schemas/resource_email/properties/body'
+              anyOf:
+                - $ref: '#/components/schemas/resource_email/properties/body'
+                - type: 'null'
+                  title: 'Null'
             body_html:
-              $ref: '#/components/schemas/resource_email/properties/body_html'
+              anyOf:
+                - $ref: '#/components/schemas/resource_email/properties/body_html'
+                - type: 'null'
+                  title: 'Null'
             body_truncated:
-              $ref: '#/components/schemas/resource_email/properties/body_truncated'
+              anyOf:
+                - $ref: '#/components/schemas/resource_email/properties/body_truncated'
+                - type: 'null'
+                  title: 'Null'
             created_at:
               anyOf:
                 - $ref: '#/components/schemas/resource_email/properties/created_at'
@@ -1125,6 +1134,43 @@ components:
       title: Email Resource
       description: A synced email message linked to deals, invoices, companies, or other resources in Productive.
       properties:
+        thread_id:
+          type: integer
+          title: Thread
+        deal_id:
+          type: integer
+          title: Deal
+        invoice_id:
+          type: integer
+          title: Invoice
+        project_id:
+          type: integer
+          title: Project
+        proposal_id:
+          type: integer
+          title: Proposal
+        purchase_order_id:
+          type: integer
+          title: Purchase Order
+        task_id:
+          type: integer
+          title: Task
+        unique_body:
+          type: string
+          title: Unique Body
+          description: Experimental, its format may change. The reply without its quoted history, trimmed heuristically; plain text, or Markdown when cut from an HTML body whose plain-text part differs; the whole body, as plain text when there is a plain-text part, when it has no quoted history. Null when it cannot be trimmed safely or the request ran out of trimming time, so read `body`. Returned only with the X-Unique-Body header or param.
+        source:
+          enum:
+            - outbox
+            - proposal_approval
+            - null
+          type: string
+          title: Source
+          nullable: true
+          description: Where an email came from
+        sent_from_mailbox:
+          type: boolean
+          title: Sent From Mailbox
         after:
           type: string
           title: After
@@ -1156,16 +1202,19 @@ components:
           example:
             eq: value
         body:
+          type: string
           title: Body
           description: The plain text body of this email.
           example:
             eq: value
         body_html:
+          type: string
           title: Body Html
           description: The raw HTML body of this email, available when the email inbox feature is enabled.
           example:
             eq: value
         body_truncated:
+          type: string
           title: Body Truncated
           description: A truncated version of the plain text body, used for preview purposes.
           example:
@@ -1277,7 +1326,31 @@ components:
           example:
             eq: value
         participants:
+          type: object
           title: Participants
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              properties:
+                address:
+                  type:
+                    - string
+                    - 'null'
+                failed_at:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                person_id:
+                  type:
+                    - integer
+                    - 'null'
+                delivered_at:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
           description: The people who participated in this email thread as senders or recipients.
           example:
             eq: value
@@ -1300,7 +1373,31 @@ components:
           example:
             - 123
         recipients:
+          type: object
           title: Recipients
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              properties:
+                address:
+                  type:
+                    - string
+                    - 'null'
+                failed_at:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                person_id:
+                  type:
+                    - integer
+                    - 'null'
+                delivered_at:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
           description: A grouped map of recipients by type (to, cc, bcc), each with address, person ID, and delivery status.
           example:
             eq: value
@@ -1348,43 +1445,6 @@ components:
           description: Whether this email has been marked as unread.
           example:
             eq: value
-        thread_id:
-          type: integer
-          title: Thread
-        deal_id:
-          type: integer
-          title: Deal
-        invoice_id:
-          type: integer
-          title: Invoice
-        project_id:
-          type: integer
-          title: Project
-        proposal_id:
-          type: integer
-          title: Proposal
-        purchase_order_id:
-          type: integer
-          title: Purchase Order
-        task_id:
-          type: integer
-          title: Task
-        unique_body:
-          type: string
-          title: Unique Body
-          description: Experimental, its format may change. The reply without its quoted history, trimmed heuristically; plain text, or Markdown when cut from an HTML body whose plain-text part differs; the whole body, as plain text when there is a plain-text part, when it has no quoted history. Null when it cannot be trimmed safely or the request ran out of trimming time, so read `body`. Returned only with the X-Unique-Body header or param.
-        source:
-          enum:
-            - outbox
-            - proposal_approval
-            - null
-          type: string
-          title: Source
-          nullable: true
-          description: Where an email came from
-        sent_from_mailbox:
-          type: boolean
-          title: Sent From Mailbox
       example:
         id: '123'
         type: emails
@@ -1395,45 +1455,23 @@ components:
           received_at: '2026-01-15T09:00:00Z'
           body: Hi, here is the latest update...
         relationships: {}
-    _filter_boolean:
+    _filter_ids_eq_scalar:
       anyOf:
         - type: object
           title: Operation
           properties:
             eq:
-              type: boolean
-            not_eq:
-              type: boolean
-        - type: boolean
-          title: Boolean
-      title: Filter boolean
-    _filter_date:
+              $ref: '#/components/schemas/_request_id_value'
+        - $ref: '#/components/schemas/_request_id_value'
+      title: Filter id (eq only, single value)
+    _request_id_value:
       anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-              format: date
-            not_eq:
-              type: string
-              format: date
-            gt:
-              type: string
-              format: date
-            lt:
-              type: string
-              format: date
-            gt_eq:
-              type: string
-              format: date
-            lt_eq:
-              type: string
-              format: date
         - type: string
-          title: Date
-          format: date
-      title: Filter date
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id value
     _filter_ids_eq_array:
       anyOf:
         - type: object
@@ -1454,14 +1492,6 @@ components:
             $ref: '#/components/schemas/_request_id_value'
           title: List
       title: Filter ids (eq only, list-capable)
-    _request_id_value:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id value
     _id_list:
       type: string
       title: Comma-separated ids
@@ -1532,15 +1562,6 @@ components:
             $ref: '#/components/schemas/_request_id_value'
           title: List
       title: Filter ids (list-capable)
-    _filter_ids_eq_scalar:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              $ref: '#/components/schemas/_request_id_value'
-        - $ref: '#/components/schemas/_request_id_value'
-      title: Filter id (eq only, single value)
     _filter_dates_eq:
       anyOf:
         - type: object
@@ -1553,6 +1574,45 @@ components:
           title: Date
           format: date
       title: Filter date (eq only)
+    _filter_boolean:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: boolean
+            not_eq:
+              type: boolean
+        - type: boolean
+          title: Boolean
+      title: Filter boolean
+    _filter_date:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+              format: date
+            not_eq:
+              type: string
+              format: date
+            gt:
+              type: string
+              format: date
+            lt:
+              type: string
+              format: date
+            gt_eq:
+              type: string
+              format: date
+            lt_eq:
+              type: string
+              format: date
+        - type: string
+          title: Date
+          format: date
+      title: Filter date
     error_code_not_acceptable:
       enum:
         - bulk_extensions_headers_invalid

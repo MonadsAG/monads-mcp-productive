@@ -10,12 +10,12 @@ description: |
   You can find out more about dashboards in our Help documentation for [Dashboards](https://help.productive.io/en/articles/6423123-dashboards)
 x-filters:
   dashboard:
+    id: {}
     editable:
       description: Filter to include only dashboards the current user can edit.
     project_id: {}
     query:
       description: Search dashboards by name (text search).
-    id: {}
 paths:
   /api/v2/dashboards/copy:
     post:
@@ -777,7 +777,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -823,7 +824,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -928,7 +928,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_dashboard:
       type: object
       title: Dashboard
@@ -1059,6 +1059,8 @@ components:
       title: Dashboard Resource
       description: A configurable dashboard with widgets displaying KPIs, charts, and project summaries.
       properties:
+        memberships:
+          title: Memberships
         created_at:
           type: string
           title: Created At
@@ -1118,8 +1120,6 @@ components:
           description: Timestamp when this dashboard was last updated.
           example:
             gt: '2026-01-01'
-        memberships:
-          title: Memberships
       example:
         id: '34'
         type: dashboards
@@ -1159,159 +1159,6 @@ components:
           format: uri
       required:
         - first
-    _filter_id_ops:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - anyOf:
-                    - type: string
-                      title: String
-                      pattern: ^[0-9]+$
-                    - type: integer
-                      title: Integer
-                  title: Id
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    anyOf:
-                      - type: string
-                        title: String
-                        pattern: ^[0-9]+$
-                      - type: integer
-                        title: Integer
-                  title: List
-            not_eq:
-              anyOf:
-                - anyOf:
-                    - type: string
-                      title: String
-                      pattern: ^[0-9]+$
-                    - type: integer
-                      title: Integer
-                  title: Id
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    anyOf:
-                      - type: string
-                        title: String
-                        pattern: ^[0-9]+$
-                      - type: integer
-                        title: Integer
-                  title: List
-            gt:
-              anyOf:
-                - type: string
-                  title: String
-                  pattern: ^[0-9]+$
-                - type: integer
-                  title: Integer
-            lt:
-              anyOf:
-                - type: string
-                  title: String
-                  pattern: ^[0-9]+$
-                - type: integer
-                  title: Integer
-            gt_eq:
-              anyOf:
-                - type: string
-                  title: String
-                  pattern: ^[0-9]+$
-                - type: integer
-                  title: Integer
-            lt_eq:
-              anyOf:
-                - type: string
-                  title: String
-                  pattern: ^[0-9]+$
-                - type: integer
-                  title: Integer
-            contains:
-              anyOf:
-                - anyOf:
-                    - type: string
-                      title: String
-                      pattern: ^[0-9]+$
-                    - type: integer
-                      title: Integer
-                  title: Id
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    anyOf:
-                      - type: string
-                        title: String
-                        pattern: ^[0-9]+$
-                      - type: integer
-                        title: Integer
-                  title: List
-            not_contain:
-              anyOf:
-                - anyOf:
-                    - type: string
-                      title: String
-                      pattern: ^[0-9]+$
-                    - type: integer
-                      title: Integer
-                  title: Id
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    anyOf:
-                      - type: string
-                        title: String
-                        pattern: ^[0-9]+$
-                      - type: integer
-                        title: Integer
-                  title: List
-            any_of:
-              anyOf:
-                - type: array
-                  items:
-                    anyOf:
-                      - type: string
-                        title: String
-                        pattern: ^[0-9]+$
-                      - type: integer
-                        title: Integer
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-            none_of:
-              anyOf:
-                - type: array
-                  items:
-                    anyOf:
-                      - type: string
-                        title: String
-                        pattern: ^[0-9]+$
-                      - type: integer
-                        title: Integer
-                  title: List
-                - $ref: '#/components/schemas/_id_list'
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            anyOf:
-              - type: string
-                title: String
-                pattern: ^[0-9]+$
-              - type: integer
-                title: Integer
-          title: List
-      title: Id filter operations
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
     _filter_id_ops_nullable:
       anyOf:
         - type: object
@@ -1470,6 +1317,159 @@ components:
           title: Blank (IS NULL)
           maxLength: 0
       title: Nullable id filter operations
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
+    _filter_id_ops:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              anyOf:
+                - anyOf:
+                    - type: string
+                      title: String
+                      pattern: ^[0-9]+$
+                    - type: integer
+                      title: Integer
+                  title: Id
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        title: String
+                        pattern: ^[0-9]+$
+                      - type: integer
+                        title: Integer
+                  title: List
+            not_eq:
+              anyOf:
+                - anyOf:
+                    - type: string
+                      title: String
+                      pattern: ^[0-9]+$
+                    - type: integer
+                      title: Integer
+                  title: Id
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        title: String
+                        pattern: ^[0-9]+$
+                      - type: integer
+                        title: Integer
+                  title: List
+            gt:
+              anyOf:
+                - type: string
+                  title: String
+                  pattern: ^[0-9]+$
+                - type: integer
+                  title: Integer
+            lt:
+              anyOf:
+                - type: string
+                  title: String
+                  pattern: ^[0-9]+$
+                - type: integer
+                  title: Integer
+            gt_eq:
+              anyOf:
+                - type: string
+                  title: String
+                  pattern: ^[0-9]+$
+                - type: integer
+                  title: Integer
+            lt_eq:
+              anyOf:
+                - type: string
+                  title: String
+                  pattern: ^[0-9]+$
+                - type: integer
+                  title: Integer
+            contains:
+              anyOf:
+                - anyOf:
+                    - type: string
+                      title: String
+                      pattern: ^[0-9]+$
+                    - type: integer
+                      title: Integer
+                  title: Id
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        title: String
+                        pattern: ^[0-9]+$
+                      - type: integer
+                        title: Integer
+                  title: List
+            not_contain:
+              anyOf:
+                - anyOf:
+                    - type: string
+                      title: String
+                      pattern: ^[0-9]+$
+                    - type: integer
+                      title: Integer
+                  title: Id
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        title: String
+                        pattern: ^[0-9]+$
+                      - type: integer
+                        title: Integer
+                  title: List
+            any_of:
+              anyOf:
+                - type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        title: String
+                        pattern: ^[0-9]+$
+                      - type: integer
+                        title: Integer
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+            none_of:
+              anyOf:
+                - type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        title: String
+                        pattern: ^[0-9]+$
+                      - type: integer
+                        title: Integer
+                  title: List
+                - $ref: '#/components/schemas/_id_list'
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            anyOf:
+              - type: string
+                title: String
+                pattern: ^[0-9]+$
+              - type: integer
+                title: Integer
+          title: List
+      title: Id filter operations
   requestBodies:
     dashboard_update:
       content:

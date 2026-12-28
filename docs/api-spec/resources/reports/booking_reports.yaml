@@ -4,6 +4,8 @@ info:
   version: 2.0.0
 x-filters:
   booking_report:
+    parent_company_id: {}
+    id: {}
     tags: {}
     absence_type:
       description: Filter by absence type (time off or remote work).
@@ -52,8 +54,6 @@ x-filters:
     task_id: {}
     time: {}
     with_draft: {}
-    parent_company_id: {}
-    id: {}
 paths:
   /api/v2/reports/booking_reports:
     get:
@@ -475,7 +475,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -504,7 +505,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -627,7 +627,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_booking_report:
       type: object
       title: Booking report
@@ -739,8 +739,10 @@ components:
               anyOf:
                 - type: string
                   title: String
-                - type: number
-                  title: Number
+                - type: integer
+                  title: Integer
+                - type: 'null'
+                  title: 'Null'
             total_base_cost:
               $ref: '#/components/schemas/resource_booking_report/properties/total_base_cost'
             total_base_cost_default:
@@ -769,8 +771,10 @@ components:
               anyOf:
                 - type: string
                   title: String
-                - type: number
-                  title: Number
+                - type: integer
+                  title: Integer
+                - type: 'null'
+                  title: 'Null'
         id:
           type: string
         relationships:
@@ -887,6 +891,17 @@ components:
       title: Booking report Resource
       description: An aggregated booking report row grouping scheduled bookings by configurable dimensions with capacity, utilization, and cost metrics.
       properties:
+        deal_or_budget_report:
+          title: Deal Or Budget Report
+          description: Report object for the deal or budget associated with this booking entry.
+          example:
+            gt: 0
+        parent_company_id:
+          type: integer
+          title: Parent Company
+          description: ID of the parent company of the company linked to this booking entry, used for hierarchical company filtering.
+          example:
+            - 123
         tags:
           type: string
           title: Tags
@@ -928,6 +943,9 @@ components:
           example:
             gt: '2026-01-01'
         approved_at_period:
+          type:
+            - string
+            - 'null'
           title: Approved At Period
           description: Time period grouping for approved at (e.g. week, month, quarter).
           example:
@@ -945,16 +963,23 @@ components:
           example:
             eq: value
         average_blended_rate:
+          type:
+            - integer
+            - 'null'
           title: Average Blended Rate
           description: Average blended rate for this booking report group.
           example:
             gt: 0
         average_blended_rate_default:
+          type: integer
           title: Average Blended Rate Default
           description: Average blended rate in the organization's default currency for this booking report group.
           example:
             gt: 0
         average_blended_rate_normalized:
+          type:
+            - integer
+            - 'null'
           title: Average Blended Rate Normalized
           description: Average blended rate in the normalized currency for this booking report group.
           example:
@@ -1052,6 +1077,9 @@ components:
           example:
             gt: '2026-01-01'
         canceled_at_period:
+          type:
+            - string
+            - 'null'
           title: Canceled At Period
           description: Time period grouping for canceled at (e.g. week, month, quarter).
           example:
@@ -1086,23 +1114,31 @@ components:
           example:
             gt: '2026-01-01'
         created_at_period:
+          type:
+            - string
+            - 'null'
           title: Created At Period
           description: Time period grouping for created at (e.g. week, month, quarter).
           example:
             gt: '2026-01-01'
         currency:
-          type: string
+          type:
+            - string
+            - 'null'
           title: Currency
           description: Currency for this booking report group.
           example:
             eq: value
         currency_default:
+          type: string
           title: Currency Default
           description: Currency in the organization's default currency for this booking report group.
           example:
             eq: value
         currency_normalized:
-          type: string
+          type:
+            - string
+            - 'null'
           title: Currency Normalized
           description: Currency in the normalized currency for this booking report group.
           example:
@@ -1135,6 +1171,9 @@ components:
           example:
             eq: value
         date_period:
+          type:
+            - string
+            - 'null'
           title: Date Period
           description: Time period grouping for date (e.g. week, month, quarter).
           example:
@@ -1154,7 +1193,6 @@ components:
           type: string
           title: End Date
           format: date
-          nullable: true
           description: End date for this booking report group.
           example:
             gt: '2026-01-01'
@@ -1191,6 +1229,7 @@ components:
           example:
             - 123
         formula_fields:
+          type: object
           title: Formula Fields
           description: Formula fields for this booking report group.
           example:
@@ -1285,6 +1324,9 @@ components:
           example:
             gt: '2026-01-01'
         rejected_at_period:
+          type:
+            - string
+            - 'null'
           title: Rejected At Period
           description: Time period grouping for rejected at (e.g. week, month, quarter).
           example:
@@ -1344,7 +1386,6 @@ components:
           type: string
           title: Start Date
           format: date
-          nullable: true
           description: Start date for this booking report group.
           example:
             gt: '2026-01-01'
@@ -1392,61 +1433,89 @@ components:
           example:
             gt: 0
         total_base_cost:
+          type:
+            - integer
+            - 'null'
           title: Total Base Cost
           description: Sum of base cost across all records in this booking report group.
           example:
             eq: value
         total_base_cost_default:
+          type: integer
           title: Total Base Cost Default
           description: Sum of base cost in the organization's default currency across all records in this booking report group.
           example:
             eq: value
         total_base_cost_normalized:
+          type:
+            - integer
+            - 'null'
           title: Total Base Cost Normalized
           description: Sum of base cost in the normalized currency across all records in this booking report group.
           example:
             eq: value
         total_cost:
+          type:
+            - integer
+            - 'null'
           title: Total Cost
           description: Sum of cost across all records in this booking report group.
           example:
             eq: value
         total_cost_default:
+          type: integer
           title: Total Cost Default
           description: Sum of cost in the organization's default currency across all records in this booking report group.
           example:
             eq: value
         total_cost_normalized:
+          type:
+            - integer
+            - 'null'
           title: Total Cost Normalized
           description: Sum of cost in the normalized currency across all records in this booking report group.
           example:
             eq: value
         total_recognized_profit:
+          type:
+            - integer
+            - 'null'
           title: Total Recognized Profit
           description: Sum of recognized profit across all records in this booking report group.
           example:
             eq: value
         total_recognized_profit_default:
+          type: integer
           title: Total Recognized Profit Default
           description: Sum of recognized profit in the organization's default currency across all records in this booking report group.
           example:
             eq: value
         total_recognized_profit_normalized:
+          type:
+            - integer
+            - 'null'
           title: Total Recognized Profit Normalized
           description: Sum of recognized profit in the normalized currency across all records in this booking report group.
           example:
             eq: value
         total_recognized_revenue:
+          type:
+            - integer
+            - 'null'
           title: Total Recognized Revenue
           description: Sum of recognized revenue across all records in this booking report group.
           example:
             eq: value
         total_recognized_revenue_default:
+          type: integer
           title: Total Recognized Revenue Default
           description: Sum of recognized revenue in the organization's default currency across all records in this booking report group.
           example:
             eq: value
         total_recognized_revenue_normalized:
+          type:
+            - integer
+            - 'null'
           title: Total Recognized Revenue Normalized
           description: Sum of recognized revenue in the normalized currency across all records in this booking report group.
           example:
@@ -1463,17 +1532,6 @@ components:
           description: With draft for this booking report group.
           example:
             eq: value
-        deal_or_budget_report:
-          title: Deal Or Budget Report
-          description: Report object for the deal or budget associated with this booking entry.
-          example:
-            gt: 0
-        parent_company_id:
-          type: integer
-          title: Parent Company
-          description: ID of the parent company of the company linked to this booking entry, used for hierarchical company filtering.
-          example:
-            - 123
       example:
         id: '123'
         type: booking_reports
@@ -1484,6 +1542,114 @@ components:
           person_id: 12
           project_id: 45
         relationships: {}
+    _filter_boolean:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: boolean
+            not_eq:
+              type: boolean
+        - type: boolean
+          title: Boolean
+      title: Filter boolean
+    _filter_number:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: number
+            not_eq:
+              type: number
+            gt:
+              type: number
+            lt:
+              type: number
+            gt_eq:
+              type: number
+            lt_eq:
+              type: number
+        - type: number
+          title: Number
+      title: Filter number
+    _filter_booking_id_eq_blank:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - type: string
+                  title: Blank (IS NULL)
+                  maxLength: 0
+            not_eq:
+              anyOf:
+                - $ref: '#/components/schemas/_request_id'
+                - $ref: '#/components/schemas/_id_list'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/_request_id'
+                  title: List
+                - type: string
+                  title: Blank (IS NULL)
+                  maxLength: 0
+        - $ref: '#/components/schemas/_request_id'
+        - $ref: '#/components/schemas/_id_list'
+        - type: array
+          items:
+            $ref: '#/components/schemas/_request_id'
+          title: List
+        - type: string
+          title: Blank (IS NULL)
+          maxLength: 0
+      title: Filter id (eq and not_eq only, blank allowed)
+    _request_id:
+      anyOf:
+        - type: string
+          title: String
+          pattern: ^[0-9]+$
+        - type: integer
+          title: Integer
+      title: Request id
+    _id_list:
+      type: string
+      title: Comma-separated ids
+      pattern: ^[0-9]+(,[0-9]+)+$
+    _filter_date:
+      anyOf:
+        - type: object
+          title: Operation
+          properties:
+            eq:
+              type: string
+              format: date
+            not_eq:
+              type: string
+              format: date
+            gt:
+              type: string
+              format: date
+            lt:
+              type: string
+              format: date
+            gt_eq:
+              type: string
+              format: date
+            lt_eq:
+              type: string
+              format: date
+        - type: string
+          title: Date
+          format: date
+      title: Filter date
     _filter_id:
       anyOf:
         - type: object
@@ -1550,114 +1716,6 @@ components:
             $ref: '#/components/schemas/_request_id'
           title: List
       title: Filter id
-    _request_id:
-      anyOf:
-        - type: string
-          title: String
-          pattern: ^[0-9]+$
-        - type: integer
-          title: Integer
-      title: Request id
-    _id_list:
-      type: string
-      title: Comma-separated ids
-      pattern: ^[0-9]+(,[0-9]+)+$
-    _filter_booking_id_eq_blank:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - type: string
-                  title: Blank (IS NULL)
-                  maxLength: 0
-            not_eq:
-              anyOf:
-                - $ref: '#/components/schemas/_request_id'
-                - $ref: '#/components/schemas/_id_list'
-                - type: array
-                  items:
-                    $ref: '#/components/schemas/_request_id'
-                  title: List
-                - type: string
-                  title: Blank (IS NULL)
-                  maxLength: 0
-        - $ref: '#/components/schemas/_request_id'
-        - $ref: '#/components/schemas/_id_list'
-        - type: array
-          items:
-            $ref: '#/components/schemas/_request_id'
-          title: List
-        - type: string
-          title: Blank (IS NULL)
-          maxLength: 0
-      title: Filter id (eq and not_eq only, blank allowed)
-    _filter_boolean:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: boolean
-            not_eq:
-              type: boolean
-        - type: boolean
-          title: Boolean
-      title: Filter boolean
-    _filter_number:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: number
-            not_eq:
-              type: number
-            gt:
-              type: number
-            lt:
-              type: number
-            gt_eq:
-              type: number
-            lt_eq:
-              type: number
-        - type: number
-          title: Number
-      title: Filter number
-    _filter_date:
-      anyOf:
-        - type: object
-          title: Operation
-          properties:
-            eq:
-              type: string
-              format: date
-            not_eq:
-              type: string
-              format: date
-            gt:
-              type: string
-              format: date
-            lt:
-              type: string
-              format: date
-            gt_eq:
-              type: string
-              format: date
-            lt_eq:
-              type: string
-              format: date
-        - type: string
-          title: Date
-          format: date
-      title: Filter date
     _filter_booking_date_blank:
       anyOf:
         - type: object

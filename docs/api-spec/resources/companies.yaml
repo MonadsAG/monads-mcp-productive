@@ -35,6 +35,16 @@ description: |-
   Since companies can have custom fields, please refer to the [Working with custom fields](https://developer.productive.io/working_with_custom_fields.html#working_with_custom_fields) guide for more details on how to work with them.
 x-filters:
   company:
+    exclude_company_and_children:
+      description: Filter by excluding a company and all its subsidiaries from results.
+    has_parent_company:
+      description: Filter by whether the company has a parent company assigned.
+    parent_company_id:
+      description: Filter by the parent company of the company.
+    payment_terms_type: {}
+    category: {}
+    assigned_subsidiary_id: {}
+    email_domain: {}
     tags:
       description: Filter by tag.
     archived_at:
@@ -83,16 +93,6 @@ x-filters:
       description: Filter by subscriber (person subscribed to company notifications).
     vat:
       description: Filter by VAT / tax ID number.
-    exclude_company_and_children:
-      description: Filter by excluding a company and all its subsidiaries from results.
-    has_parent_company:
-      description: Filter by whether the company has a parent company assigned.
-    parent_company_id:
-      description: Filter by the parent company of the company.
-    payment_terms_type: {}
-    category: {}
-    assigned_subsidiary_id: {}
-    email_domain: {}
 paths:
   /api/v2/companies/{id}/archive:
     patch:
@@ -408,6 +408,14 @@ components:
                   type: object
                   title: Error
                   properties:
+                    meta:
+                      type: object
+                      title: Meta
+                      description: On a bulk request, `bulk_index` is the zero-based index of the invalid row in the request's `data` array.
+                      properties:
+                        bulk_index:
+                          type: integer
+                          minimum: 0
                     code:
                       $ref: '#/components/schemas/error_code_company'
                     detail:
@@ -834,6 +842,8 @@ components:
         - custom_field_value_not_string
         - custom_field_value_out_of_range
         - custom_field_value_too_long
+        - default_document_type_outside_subsidiary
+        - default_subsidiary_mismatch
         - domain_invalid_format
         - domain_too_long
         - domains_not_unique
@@ -947,7 +957,8 @@ components:
         - teams_limit_exceeded
         - two_factor_login
         - unallocated_expense_inaccessible
-        - webooks_limit_exceeded
+        - webhook_feature_unavailable
+        - webhooks_limit_exceeded
       type: string
       title: Error Code
       description: Every error `code` an endpoint can return with a 403.
@@ -976,7 +987,6 @@ components:
         - changed_since_unsupported
         - company_export_match_changed
         - company_not_exported
-        - cross_invoice_bulk
         - data_not_array
         - datev_request_failed
         - datev_token_refresh_failed
@@ -1081,7 +1091,7 @@ components:
         max_page_size: 200
     _response_included:
       type: object
-      description: Any of 214 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
+      description: Any of 217 resource objects; the union is left out of the per-resource files. Each resource object is described in its own file under resources/, the full union in productive-openapi.yaml.
     _response_object_company:
       type: object
       title: Company
@@ -1107,11 +1117,17 @@ components:
             categories:
               $ref: '#/components/schemas/resource_company/properties/categories'
             company_code:
-              $ref: '#/components/schemas/resource_company/properties/company_code'
+              anyOf:
+                - $ref: '#/components/schemas/resource_company/properties/company_code'
+                - type: 'null'
+                  title: 'Null'
             contact:
               $ref: '#/components/schemas/resource_company/properties/contact'
             created_at:
-              $ref: '#/components/schemas/resource_company/properties/created_at'
+              anyOf:
+                - $ref: '#/components/schemas/resource_company/properties/created_at'
+                - type: 'null'
+                  title: 'Null'
             custom_fields:
               anyOf:
                 - $ref: '#/components/schemas/resource_company/properties/custom_fields'
@@ -1160,7 +1176,7 @@ components:
                 - type: 'null'
                   title: 'Null'
             invoice_email_recipients:
-              type: object
+              $ref: '#/components/schemas/resource_company/properties/invoice_email_recipients'
             last_activity_at:
               anyOf:
                 - $ref: '#/components/schemas/resource_company/properties/last_activity_at'
@@ -1184,9 +1200,15 @@ components:
                 - type: 'null'
                   title: 'Null'
             projectless_budgets:
-              $ref: '#/components/schemas/resource_company/properties/projectless_budgets'
+              anyOf:
+                - $ref: '#/components/schemas/resource_company/properties/projectless_budgets'
+                - type: 'null'
+                  title: 'Null'
             sample_data:
-              $ref: '#/components/schemas/resource_company/properties/sample_data'
+              anyOf:
+                - $ref: '#/components/schemas/resource_company/properties/sample_data'
+                - type: 'null'
+                  title: 'Null'
             settings:
               $ref: '#/components/schemas/resource_company/properties/settings'
             tag_list:
@@ -1321,6 +1343,68 @@ components:
       title: Company Resource
       description: A client company linked to deals, budgets, projects, and invoices, with invoicing settings and rate card configuration.
       properties:
+        default_document_type:
+          title: Default Document Type
+          description: The default document type applied to invoices and proposals for this company.
+          example:
+            eq: active
+        exclude_company_and_children:
+          type: integer
+          title: Exclude Company And Children
+          description: When true, excludes this company and all its subsidiaries from results when filtering by parent company.
+          example:
+            eq: value
+        has_parent_company:
+          type: boolean
+          title: Has Parent Company
+          description: When true, this company has a parent company in the hierarchy.
+          example:
+            eq: value
+        original_avatar_url:
+          type: string
+          title: Original Avatar Url
+          description: URL of the original full-size avatar image for this company before resizing.
+          example:
+            eq: value
+        parent_company:
+          title: Parent Company
+          description: The parent company of this company in the hierarchy.
+          example:
+            eq: value
+        parent_company_id:
+          type: integer
+          title: Parent Company
+          description: ID of the parent company in the organizational hierarchy.
+          example:
+            - 123
+        payment_terms_type:
+          enum:
+            - days_after_invoice_date
+            - end_of_month
+            - due_upon_receipt
+          type: string
+          title: Payment Terms Type
+          nullable: true
+          description: Default payment terms for this company's invoices; used in preference to the organization default.
+        domains:
+          type: array
+          items:
+            type: string
+          title: Domains
+          description: Email domains associated with this company.
+        default_payment_reminder_sequence:
+          title: Default Payment Reminder Sequence
+        default_payment_reminder_sequence_id:
+          type: integer
+          title: Default Payment Reminder Sequence
+        categories:
+          type: array
+          items:
+            enum:
+              - client
+              - vendor
+            type: string
+          title: Categories
         import:
           title: Import
         tags:
@@ -1481,6 +1565,19 @@ components:
           type: object
           title: Invoice Email Recipients
           description: Email addresses to receive invoices for this company.
+          properties:
+            bcc:
+              type: array
+              items:
+                type: string
+            cc:
+              type: array
+              items:
+                type: string
+            to:
+              type: array
+              items:
+                type: string
           example:
             eq: value
         jump_query:
@@ -1578,68 +1675,6 @@ components:
           description: Tax ID / VAT number.
           example:
             eq: value
-        default_document_type:
-          title: Default Document Type
-          description: The default document type applied to invoices and proposals for this company.
-          example:
-            eq: active
-        exclude_company_and_children:
-          type: integer
-          title: Exclude Company And Children
-          description: When true, excludes this company and all its subsidiaries from results when filtering by parent company.
-          example:
-            eq: value
-        has_parent_company:
-          type: boolean
-          title: Has Parent Company
-          description: When true, this company has a parent company in the hierarchy.
-          example:
-            eq: value
-        original_avatar_url:
-          type: string
-          title: Original Avatar Url
-          description: URL of the original full-size avatar image for this company before resizing.
-          example:
-            eq: value
-        parent_company:
-          title: Parent Company
-          description: The parent company of this company in the hierarchy.
-          example:
-            eq: value
-        parent_company_id:
-          type: integer
-          title: Parent Company
-          description: ID of the parent company in the organizational hierarchy.
-          example:
-            - 123
-        payment_terms_type:
-          enum:
-            - days_after_invoice_date
-            - end_of_month
-            - due_upon_receipt
-          type: string
-          title: Payment Terms Type
-          nullable: true
-          description: Default payment terms for this company's invoices; used in preference to the organization default.
-        domains:
-          type: array
-          items:
-            type: string
-          title: Domains
-          description: Email domains associated with this company.
-        default_payment_reminder_sequence:
-          title: Default Payment Reminder Sequence
-        default_payment_reminder_sequence_id:
-          type: integer
-          title: Default Payment Reminder Sequence
-        categories:
-          type: array
-          items:
-            enum:
-              - client
-              - vendor
-            type: string
-          title: Categories
       example:
         id: '65111'
         type: companies
